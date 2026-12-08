@@ -48,6 +48,7 @@ import {
 } from "./device-capabilities";
 import { DroppedDataPanel } from "./dropped-data-panel";
 import { getChronologicalCycleIds } from "./event-cycle";
+import { FeedPicker } from "./feed-picker";
 import { readOverlayDebugState } from "./overlay-debug-state";
 import type { SceneQualityTier } from "./quality";
 import { resolveSceneQualityProfile } from "./quality";
@@ -431,6 +432,7 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
         <p className="rehoboam-scene__debug-label">
           Events are AI-parsed and may contain inaccuracies
         </p>
+        <FeedPicker dataDrop={dataDrop} />
         <DroppedDataPanel dataDrop={dataDrop} />
         {dataDrop.error === null ? null : (
           <p className="rehoboam-scene__data-error">{dataDrop.error}</p>

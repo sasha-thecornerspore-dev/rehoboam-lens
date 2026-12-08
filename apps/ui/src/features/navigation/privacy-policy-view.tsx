@@ -5,32 +5,24 @@ export const PrivacyPolicyView = () => (
   >
     <article className="privacy-policy-view__panel">
       <h1 className="privacy-policy-view__title" id="privacy-policy-title">
-        Rehoboam UI Privacy Policy
+        Rehoboam Lens Privacy Policy
       </h1>
       <p className="privacy-policy-view__intro">
-        Last updated: March 5, 2026. This privacy policy explains how the
-        Rehoboam UI app at{" "}
-        <a
-          href="https://rehoboam.valuecodes.fi/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          rehoboam.valuecodes.fi
-        </a>{" "}
-        processes personal data when you use the site. Rehoboam UI is a
-        read-only web application. It does not offer user accounts, checkout,
-        newsletters, or contact forms. We do not ask you to submit your name,
-        email address, or other directly identifying information through the
-        app.
+        Last updated: December 8, 2026. This privacy policy explains how the
+        Rehoboam Lens application processes personal data when you use it.
+        Rehoboam Lens is a read-only web application. It does not offer user
+        accounts, checkout, newsletters, or contact forms. We do not ask you to
+        submit your name, email address, or other directly identifying
+        information through the app.
       </p>
 
       <section className="privacy-policy-view__section">
         <h2 className="privacy-policy-view__section-title">Data Controller</h2>
         <p className="privacy-policy-view__paragraph">
-          Controller: Rehoboam UI operator
+          Controller: Jeffrey M. Schatz
           <br />
           Contact email:{" "}
-          <a href="mailto:privacy@valuecodes.fi">privacy@valuecodes.fi</a>
+          <a href="mailto:thecornerspore@gmail.com">thecornerspore@gmail.com</a>
         </p>
       </section>
 
@@ -154,7 +146,7 @@ export const PrivacyPolicyView = () => (
           Data can be received by:
         </p>
         <ol className="privacy-policy-view__list">
-          <li>The Rehoboam UI operator.</li>
+          <li>The operator of this application.</li>
           <li>
             Cloudflare, which provides hosting, content delivery, security
             filtering, and analytics services for the app.
@@ -246,13 +238,13 @@ export const PrivacyPolicyView = () => (
           AI-Generated Content
         </h2>
         <p className="privacy-policy-view__paragraph">
-          The events displayed in Rehoboam UI are sourced from third-party news
-          feeds and processed using artificial intelligence. AI processing may
-          introduce errors, omissions, or misrepresentations of the original
+          The events displayed in Rehoboam Lens are sourced from third-party
+          news feeds and processed using artificial intelligence. AI processing
+          may introduce errors, omissions, or misrepresentations of the original
           source material.
         </p>
         <p className="privacy-policy-view__paragraph">
-          Rehoboam UI is not a news service. The content shown is provided for
+          Rehoboam Lens is not a news service. The content shown is provided for
           informational and demonstration purposes only and should not be relied
           upon for decision-making. We do not guarantee the accuracy,
           completeness, or timeliness of any content displayed.
@@ -270,7 +262,7 @@ export const PrivacyPolicyView = () => (
         </h2>
         <p className="privacy-policy-view__paragraph">
           If the app links to other websites, this privacy policy applies only
-          to Rehoboam UI. You should review the privacy policy of any external
+          to Rehoboam Lens. You should review the privacy policy of any external
           site you visit.
         </p>
       </section>

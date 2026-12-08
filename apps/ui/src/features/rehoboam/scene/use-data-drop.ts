@@ -26,11 +26,14 @@ type DataDrop = Readonly<{
     fileName: string;
     advisories: readonly Advisory[];
   }> | null;
+  isLoading: boolean;
   setMapping: (mapping: FieldMapping) => void;
+  loadFeed: (slugs: readonly string[]) => void;
   clear: () => void;
 }>;
 
 const MAX_BYTES = 8 * 1024 * 1024;
+const FEED_ENDPOINT = "/api/feed";
 
 const useDataDrop = (
   instrumentRef: RefObject<HTMLElement | null>
@@ -39,6 +42,7 @@ const useDataDrop = (
   const [isDragActive, setIsDragActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<DataDrop["blocked"]>(null);
+  const [isLoading, setIsLoading] = useState(false);
   // Kept so a re-map can rebuild events without asking for the file again.
   const rawTextRef = useRef<string>("");
 
@@ -80,6 +84,39 @@ const useDataDrop = (
       };
     });
   }, []);
+
+  const loadFeed = useCallback(
+    (slugs: readonly string[]) => {
+      if (slugs.length === 0) {
+        setError("Pick at least one feed");
+
+        return;
+      }
+
+      const query = new URLSearchParams({ slug: slugs.join(",") });
+
+      setIsLoading(true);
+
+      void fetch(`${FEED_ENDPOINT}?${query.toString()}`)
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error(`feed request failed: ${response.status}`);
+          }
+
+          return response.text();
+        })
+        .then((text) => {
+          ingest("news feed", text);
+        })
+        .catch(() => {
+          setError("Could not load the selected feeds");
+        })
+        .finally(() => {
+          setIsLoading(false);
+        });
+    },
+    [ingest]
+  );
 
   const clear = useCallback(() => {
     rawTextRef.current = "";
@@ -171,7 +208,16 @@ const useDataDrop = (
     };
   }, [ingest, instrumentRef]);
 
-  return { blocked, dropped, isDragActive, error, setMapping, clear };
+  return {
+    blocked,
+    dropped,
+    isDragActive,
+    error,
+    isLoading,
+    setMapping,
+    loadFeed,
+    clear,
+  };
 };
 
 export { useDataDrop };

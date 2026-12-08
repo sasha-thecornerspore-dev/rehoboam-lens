@@ -1,7 +1,7 @@
 # Rehoboam Lens
 
 A drop-any-data visualiser. Put a file on the ring and it works out how to
-render it — then tells you what it noticed that it is *not* using, and what it
+render it — then tells you what it noticed that it is _not_ using, and what it
 cannot read at all.
 
 Derived from [valuecodes/Rehoboam-UI](https://github.com/valuecodes/Rehoboam-UI)
@@ -21,26 +21,26 @@ display from a timer instead. It is now wired to real input:
 - click to pin it, click again or press `Escape` to release
 - press and sweep the ring to scrub through time
 
-Scrubbing deliberately ignores radial distance and takes the nearest marker *in
-angle*, so the gesture reads as moving through time rather than hunting for dots.
+Scrubbing deliberately ignores radial distance and takes the nearest marker _in
+angle_, so the gesture reads as moving through time rather than hunting for dots.
 Priority is `selected ?? hovered ?? auto`; the idle cycle keeps running
 underneath and simply stops being shown.
 
 **The data adapter.** Drop a file onto the instrument:
 
-| Format | Notes |
-| --- | --- |
-| JSON | array, or an array nested up to 4 levels deep |
-| NDJSON | one object per line |
-| CSV / TSV | delimiter sniffed from `,` `\t` `;` `\|`, quoted fields supported |
-| XML | finds the repeating element; children and attributes become columns |
-| Markdown tables | pipe tables |
-| Log files | splits timestamp, level and message per line |
+| Format          | Notes                                                               |
+| --------------- | ------------------------------------------------------------------- |
+| JSON            | array, or an array nested up to 4 levels deep                       |
+| NDJSON          | one object per line                                                 |
+| CSV / TSV       | delimiter sniffed from `,` `\t` `;` `\|`, quoted fields supported   |
+| XML             | finds the repeating element; children and attributes become columns |
+| Markdown tables | pipe tables                                                         |
+| Log files       | splits timestamp, level and message per line                        |
 
 Every column is profiled — fill ratio, distinct count, date-parse ratio, numeric
 ratio, severity-vocabulary ratio, average length — and scored for each role.
 Name patterns are a bonus, not a requirement: a column called `how_bad` holding
-`P1`–`P4` is recognised as severity from its *values*. Severity resolves from
+`P1`–`P4` is recognised as severity from its _values_. Severity resolves from
 ~40 vocabulary words (`fatal`, `warn`, `blocker`, `P0`–`P4`, `1`–`4` …) or
 buckets a numeric column into quartiles. Rows with no parseable date are spread
 evenly rather than dropped, and the panel says so. Every inferred field is a
@@ -53,7 +53,7 @@ dropdown you can override.
   parser this build does not ship, and suggests exporting to CSV or adding
   SheetJS.
 - `COULD` — capability it noticed but is not using. A CSV carrying `lat`/`lon`
-  produces *"Coordinates detected"*, pointing out that `WorldEvent.location`
+  produces _"Coordinates detected"_, pointing out that `WorldEvent.location`
   already has optional lat/long fields. Unused columns and URL columns are
   reported the same way.
 

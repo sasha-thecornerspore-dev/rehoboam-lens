@@ -624,3 +624,47 @@
 .rehoboam-scene__data-advisory--offer strong {
   color: #1f4d8a;
 }
+
+.rehoboam-scene__feed-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  justify-content: center;
+  margin: 0.5rem auto 0;
+  max-width: 44rem;
+}
+
+.rehoboam-scene__feed-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.rehoboam-scene__feed-option,
+.rehoboam-scene__feed-load {
+  font: inherit;
+  font-size: 0.72rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.rehoboam-scene__feed-option[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.rehoboam-scene__feed-load:disabled {
+  cursor: default;
+  opacity: 0.3;
+}
+
+.rehoboam-scene__feed-option:hover,
+.rehoboam-scene__feed-load:hover:not(:disabled) {
+  opacity: 1;
+}

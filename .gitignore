@@ -23,3 +23,11 @@ worker-configuration.d.ts
 
 # Turborepo
 .turbo
+
+# Local TLS material - never commit a private key to a public repo
+*.pem
+*.key
+*.crt
+*.pfx
+*.p12
+certs/
