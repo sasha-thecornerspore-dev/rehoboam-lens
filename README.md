@@ -1,177 +1,91 @@
-# Rehoboam UI
+# Rehoboam Lens
 
-A pnpm monorepo with a Rehoboam-style React UI, a Cloudflare Worker API, and a scheduled Cloudflare Worker jobs service.
+A drop-any-data visualiser. Put a file on the ring and it works out how to
+render it — then tells you what it noticed that it is *not* using, and what it
+cannot read at all.
 
-![Preview](./apps/ui/public/preview.jpg)
+Derived from [valuecodes/Rehoboam-UI](https://github.com/valuecodes/Rehoboam-UI)
+by Juha Kangas (MIT). The renderer, engine and Cloudflare workspace are theirs;
+the interaction layer, the data adapter and the launcher are added here. The
+original project README is kept as [UPSTREAM-README.md](UPSTREAM-README.md), and
+`LICENSE` is unchanged.
 
-- Explore a timeline of major world events with Rehoboam-style animation.
-- Inspect active signals through synchronized callouts.
+## What was added
 
-## Tech Stack
+**Pointer interaction.** Upstream shipped a complete, unit-tested interaction
+state machine in `engine/input.ts` — hit-testing, hover dwell, click selection —
+that nothing ever called. The scene fed it a frozen literal and drove the
+display from a timer instead. It is now wired to real input:
 
-- React 19
-- Vite 8
-- TypeScript 7 (native `tsc`)
-- oxlint (type-aware) + oxfmt
-- knip
-- Vitest 5
-- pnpm 12 + Turborepo
+- hover a marker to show its event
+- click to pin it, click again or press `Escape` to release
+- press and sweep the ring to scrub through time
 
-## Requirements
+Scrubbing deliberately ignores radial distance and takes the nearest marker *in
+angle*, so the gesture reads as moving through time rather than hunting for dots.
+Priority is `selected ?? hovered ?? auto`; the idle cycle keeps running
+underneath and simply stops being shown.
 
-- Node.js 26 (exact version in `.nvmrc`)
-- pnpm `12+` (pinned via `packageManager`; `corepack enable` picks it up).
-  Node.js 26 no longer bundles Corepack, so install it once with
-  `npm install -g corepack && corepack enable`.
+**The data adapter.** Drop a file onto the instrument:
 
-`pnpm install` also points git at the hooks in `.githooks/`: `pre-commit` runs
-`format:check`, `lint` and a staged secrets scan, and `pre-push` runs
-`typecheck`, `test` and `knip`. In a checkout installed before the hooks
-existed, run `git config core.hooksPath .githooks` once. Committing needs
-`gitleaks` v8.19+ on PATH for the staged secrets scan: `brew install gitleaks`
-(macOS, Linux and WSL), or unpack the `linux_x64` tarball from the
-[releases page](https://github.com/gitleaks/gitleaks/releases) into a directory
-on PATH such as `~/.local/bin`.
+| Format | Notes |
+| --- | --- |
+| JSON | array, or an array nested up to 4 levels deep |
+| NDJSON | one object per line |
+| CSV / TSV | delimiter sniffed from `,` `\t` `;` `\|`, quoted fields supported |
+| XML | finds the repeating element; children and attributes become columns |
+| Markdown tables | pipe tables |
+| Log files | splits timestamp, level and message per line |
 
-## Local Development
+Every column is profiled — fill ratio, distinct count, date-parse ratio, numeric
+ratio, severity-vocabulary ratio, average length — and scored for each role.
+Name patterns are a bonus, not a requirement: a column called `how_bad` holding
+`P1`–`P4` is recognised as severity from its *values*. Severity resolves from
+~40 vocabulary words (`fatal`, `warn`, `blocker`, `P0`–`P4`, `1`–`4` …) or
+buckets a numeric column into quartiles. Rows with no parseable date are spread
+evenly rather than dropped, and the panel says so. Every inferred field is a
+dropdown you can override.
 
-```bash
-pnpm install
-pnpm dev
+**Advisories.** Instead of failing silently, it reports:
+
+- `CANNOT` — why a file could not be read and what would be needed. Drop an
+  `.xlsx` and it explains that the file is a zipped XML workbook needing a
+  parser this build does not ship, and suggests exporting to CSV or adding
+  SheetJS.
+- `COULD` — capability it noticed but is not using. A CSV carrying `lat`/`lon`
+  produces *"Coordinates detected"*, pointing out that `WorldEvent.location`
+  already has optional lat/long fields. Unused columns and URL columns are
+  reported the same way.
+
+Binary formats are identified by signature (`PK`, `%PDF`), not by extension, so
+a mislabelled file is still named correctly.
+
+## Running it
+
+Double-click **`start-rehoboam.cmd`**. Run **`install-desktop-icon.cmd`** once to
+get a Desktop shortcut.
+
+By hand:
+
+```
+node dev-stub-api.mjs          # serves /api/events on 3001
+pnpm --filter rehoboam-ui dev  # UI on 3000
 ```
 
-`pnpm dev` runs all workspaces in parallel:
+`dev-stub-api.mjs` exists because `wrangler dev` needs Cloudflare wiring. It
+serves the same contract as the real API Worker, read from
+`packages/types/src/rehoboam.ts`, so the UI runs with no Cloudflare account,
+no D1 and no keys.
 
-- Web UI: `http://localhost:3000`
-- API Worker: `http://localhost:3001`
-- Events endpoint: `http://localhost:3001/api/events`
-- Jobs Worker (scheduled): `http://localhost:3002`
-- Scheduled test trigger: `http://localhost:3002/__scheduled?cron=0+*/6+*+*+*`
+Needs Node matching the workspace `engines` (`^24.22.1 || >=26.12.1`) and
+pnpm 12. The intro runs about 8 seconds before interaction arms.
 
-In local web development, Vite proxies `/api/*` requests from `apps/ui` to the
-API worker on port `3001`.
+## Known gaps
 
-## Build and Preview
-
-```bash
-pnpm build
-pnpm --filter rehoboam-ui preview
-```
-
-Optional bundle analysis (starts the analyzer server and does not exit on its
-own):
-
-```bash
-pnpm --filter rehoboam-ui bundle:analyze
-```
-
-## Quality Checks
-
-```bash
-pnpm typecheck
-pnpm lint
-pnpm knip
-pnpm format:check
-pnpm test
-```
-
-## Playwright Screenshots
-
-Use the local screenshot tool for fast UI iteration snapshots:
-
-```bash
-pnpm --filter rehoboam-ui screenshot:scene
-```
-
-Default outputs:
-
-- full page: `apps/ui/.tmp/screenshots/current-codex-auto.png`
-- scene element: `apps/ui/.tmp/screenshots/current-codex-auto.instrument.png`
-
-Useful options:
-
-```bash
-pnpm --filter rehoboam-ui screenshot:scene --output .tmp/screenshots/current-codex-auto.png
-pnpm --filter rehoboam-ui screenshot:scene --width 1365 --height 1024 --settle-ms 250
-pnpm --filter rehoboam-ui screenshot:scene --base-url http://127.0.0.1:3000
-pnpm --filter rehoboam-ui screenshot:scene:headed
-```
-
-Equivalent environment variables:
-
-- `SCREENSHOT_OUTPUT_BASE`
-- `SCREENSHOT_VIEWPORT_WIDTH`
-- `SCREENSHOT_VIEWPORT_HEIGHT`
-- `SCREENSHOT_SETTLE_MS`
-- `SCREENSHOT_BASE_URL`
-- `SCREENSHOT_HEADLESS`
-
-The command starts a dedicated web screenshot server on port `3000` and an API
-worker on port `3001` by default, waits for `.rehoboam-scene__instrument` to
-be visible, and then applies a short settle delay before capturing.
-
-## Updating Packages
-
-### Pick packages to update
-
-1. `pnpm outdated -r`
-2. `pnpm up --latest -r package another-package`
-
-Every external version lives in the `catalog:` section of
-`pnpm-workspace.yaml`; manifests reference them as `"catalog:"`. `pnpm up`
-rewrites the catalog entry, so `git diff pnpm-workspace.yaml` shows every
-bump. New releases are only resolvable after 14 days (`minimumReleaseAge`),
-and `trustPolicy: no-downgrade` rejects a version with weaker publish
-provenance than an earlier one. `@types/node` is skipped by `pnpm up --latest`
-(`updateConfig`) and bumped by hand within the `.nvmrc` major.
-
-The **Maintenance dashboard** issue (updated daily by
-`.github/workflows/maintain-kit-dashboard.yml`) lists due catalog, pnpm,
-Node.js and `pnpm audit` updates. For a Node.js bump, change `.nvmrc`.
-`.github/workflows/maintain-kit-updates.yml` runs weekly and keeps one PR per
-kind (Node.js, pnpm, catalog) open for updates on the
-current major; majors stay manual and nothing auto-merges.
-
-## Scripts
-
-- `pnpm dev` - run `dev` in all workspaces (`web` + `api` + `jobs`) through Turborepo
-- `pnpm build` - build all workspaces (cached by Turborepo)
-- `pnpm typecheck` - run TypeScript checks in all workspaces (cached by Turborepo)
-- `pnpm lint` - run type-aware oxlint across the repo (`.oxlintrc.json`)
-- `pnpm knip` - report unused files, exports and dependencies (`knip.jsonc`)
-- `pnpm format` - auto-format files with oxfmt (`.oxfmtrc.jsonc`)
-- `pnpm format:check` - verify formatting
-- `pnpm test` - run tests in all workspaces (cached by Turborepo)
-- `pnpm clean` - remove each workspace's `.turbo`, caches, build output and `node_modules` (the root `node_modules` is kept)
-- `pnpm --filter rehoboam-ui dev` - run only the web dev server (`http://localhost:3000`)
-- `pnpm --filter rehoboam-api dev` - run only the API worker (`http://localhost:3001`)
-- `pnpm --filter rehoboam-jobs dev` - run only the jobs worker with scheduled testing (`http://localhost:3002`)
-- `pnpm --filter rehoboam-ui preview` - preview the web production build
-- `pnpm --filter rehoboam-ui bundle:analyze` - launch `vite-bundle-analyzer` for the UI build
-- `pnpm --filter rehoboam-ui screenshot:scene` - capture deterministic full + scene screenshots
-- `pnpm --filter rehoboam-ui screenshot:scene:headed` - run screenshot capture with headed browser
-
-## CI Pipeline
-
-Every check is defined once in the reusable `.github/workflows/checks.yml`:
-typecheck, lint, knip, `format:check`, test, build, e2e (Playwright smoke),
-CodeQL, secret-scan (gitleaks over the full git history) and workflow-lint
-(actionlint + zizmor); secret-scan and workflow-lint call the reusable
-workflows from `valuecodes/maintain-kit`. Two workflows call it:
-
-- `.github/workflows/feature.yml`: on pull requests to `main`. Its `all-passed`
-  job is the one check to require in branch protection.
-- `.github/workflows/main.yml`: on pushes to `main`. Once the checks pass it
-  applies Jobs D1 migrations, then deploys the API and Jobs workers, and
-  deploys the UI to Cloudflare Pages.
-
-Other workflows:
-
-- `.github/workflows/migrations.yml`: manually applies Jobs D1 migrations to production for retries/backfills (`workflow_dispatch`, environment-gated)
-- `.github/workflows/maintain-kit-dashboard.yml`: daily, keeps the **Maintenance dashboard** issue up to date
-- `.github/workflows/maintain-kit-updates.yml`: weekly, keeps one update PR per kind open. Its PRs are opened with `GITHUB_TOKEN`, so approve their workflow runs in the PR. Needs **Allow GitHub Actions to create and approve pull requests** (Settings → Actions → General)
-
-CodeQL uses advanced setup, so GitHub's CodeQL "default setup" must stay off
-(Settings → Code security). Dependabot (`.github/dependabot.yml`) bumps the
-SHA-pinned actions monthly in one grouped PR; npm dependencies are updated by
-hand.
+- `pnpm build` is unverified. Dev works.
+- The launcher is untested — written on Linux, runs on Windows. It assumes
+  portable Node at `D:\tools\node-v26.12.1-win-x64` and falls back to system
+  Node, printing the version it found.
+- The callout overlaps the nav when the active marker sits near the top of the
+  ring. Pre-existing.
+- `.xlsx`, `.pdf` and archives are detected and explained, not parsed.

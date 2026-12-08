@@ -16,7 +16,6 @@ import { createRehoboamEngine } from "~/features/rehoboam/engine/rehoboam-engine
 import { SEVERITY_INTENSITY } from "~/features/rehoboam/engine/severity";
 import type {
   DivergenceCalloutTarget,
-  InteractionState,
   RehoboamEngine,
   RehoboamRenderDiagnostics,
   RehoboamRenderSnapshot,
@@ -47,10 +46,13 @@ import {
   readDevicePixelRatio,
   readHardwareConcurrency,
 } from "./device-capabilities";
+import { DroppedDataPanel } from "./dropped-data-panel";
 import { getChronologicalCycleIds } from "./event-cycle";
 import { readOverlayDebugState } from "./overlay-debug-state";
 import type { SceneQualityTier } from "./quality";
 import { resolveSceneQualityProfile } from "./quality";
+import { useDataDrop } from "./use-data-drop";
+import { usePointerInteraction } from "./use-pointer-interaction";
 import { useSeverityIntensityTransition } from "./use-severity-intensity-transition";
 
 import "./rehoboam-scene.css";
@@ -117,14 +119,18 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
       }),
     [instrumentSize.height, instrumentSize.width]
   );
+  const dataDrop = useDataDrop(instrumentRef);
+  // A dropped dataset takes over the instrument entirely; clearing it
+  // falls straight back to the live feed.
+  const activeEvents = dataDrop.dropped?.dataset.events ?? events;
   const eventAngles = useMemo(
     () =>
-      computeAngles(events, {
-        nowMs: getLayoutNowMs(events),
+      computeAngles(activeEvents, {
+        nowMs: getLayoutNowMs(activeEvents),
         maxVisibleCount: DEFAULT_MAX_VISIBLE_EVENT_COUNT,
         distributionMode: "ordered",
       }),
-    [events]
+    [activeEvents]
   );
   const autoCycleEventIds = useMemo(
     () => getChronologicalCycleIds(eventAngles),
@@ -139,26 +145,25 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
     setAutoEventId(resolveAutoEventId(autoCycleEventIds, autoEventId));
   }
 
+  const pointerInteraction = usePointerInteraction({
+    eventAngles,
+    instrumentSize,
+    instrumentRef,
+    isEnabled: isIntroComplete,
+  });
+  // Deliberate priority: a pinned marker wins, then hover, then the idle
+  // auto-cycle. The cycle keeps running underneath and simply stops being shown.
+  const focusedEventId =
+    pointerInteraction.selectedEventId ?? pointerInteraction.hoveredEventId;
   const activeEventId = useMemo(
-    () => resolveActiveEventId(eventAngles, autoEventId),
-    [autoEventId, eventAngles]
+    () => resolveActiveEventId(eventAngles, focusedEventId ?? autoEventId),
+    [autoEventId, eventAngles, focusedEventId]
   );
   const activeEventAngle = useMemo(
     () => resolveActiveEventAngle(eventAngles, activeEventId),
     [activeEventId, eventAngles]
   );
-  const engineInteraction = useMemo<InteractionState>(
-    () => ({
-      pointer: null,
-      isPointerDown: false,
-      isDragging: false,
-      hoverCandidateEventId: null,
-      hoveredEventId: activeEventId,
-      selectedEventId: null,
-      hoverStartedAtMs: null,
-    }),
-    [activeEventId]
-  );
+  const engineInteraction = pointerInteraction.interaction;
   const activeCalloutTarget = useMemo<CalloutOverlayTarget | null>(() => {
     if (
       activeEventAngle === null ||
@@ -374,14 +379,18 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
       return;
     }
 
-    engine.setEvents(events);
-  }, [events]);
+    engine.setEvents(activeEvents);
+  }, [activeEvents]);
 
   return (
     <div className="rehoboam-scene">
       <section
         aria-label="Rehoboam V2 scene container"
-        className="rehoboam-scene__instrument"
+        className={
+          dataDrop.isDragActive
+            ? "rehoboam-scene__instrument rehoboam-scene__instrument--drag"
+            : "rehoboam-scene__instrument"
+        }
         ref={instrumentRef}
       >
         <canvas
@@ -410,7 +419,7 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
             <LazyDeveloperHud
               diagnostics={publishedHudDiagnostics}
               divergenceIntensity={divergenceIntensity}
-              eventCount={events.length}
+              eventCount={activeEvents.length}
               instrumentSize={instrumentSize}
               networkStatus={networkStatus}
               onDivergenceIntensityChange={setDivergenceIntensity}
@@ -422,6 +431,10 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
         <p className="rehoboam-scene__debug-label">
           Events are AI-parsed and may contain inaccuracies
         </p>
+        <DroppedDataPanel dataDrop={dataDrop} />
+        {dataDrop.error === null ? null : (
+          <p className="rehoboam-scene__data-error">{dataDrop.error}</p>
+        )}
         <div
           aria-atomic="true"
           aria-live="polite"

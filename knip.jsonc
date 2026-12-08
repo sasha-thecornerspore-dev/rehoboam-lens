@@ -5,6 +5,9 @@
   // scene (see docs/architecture.md).
   "ignoreFiles": [
     "apps/ui/src/features/rehoboam/render/canvas2d/passes/event-contour-pass.ts",
+    // Dev-only: stands in for the API worker so the UI runs without
+    // Cloudflare. Launched by start-rehoboam.cmd, never imported.
+    "dev-stub-api.mjs",
   ],
   "ignoreIssues": {
     "apps/ui/src/features/rehoboam/overlay/event-list-panel.tsx": [
