@@ -1,0 +1,22 @@
+# Store text as LF in the repository, regardless of the checkout platform.
+#
+# Without this, a clone on a machine with core.autocrlf=true (the Git for
+# Windows default) rewrites every text file to CRLF on checkout. oxfmt then
+# fails `format:check` on files nobody edited, and git reports phantom
+# modifications that block rebase. Setting this in .gitattributes fixes it for
+# every clone, which local config cannot do.
+* text=auto eol=lf
+
+# Windows launchers must keep CRLF on disk: cmd.exe mis-parses `goto` in a
+# script with LF endings. `-text` disables conversion in both directions, so
+# these keep exactly the bytes they are stored with.
+*.cmd   -text
+*.ps1   -text
+
+# Binary assets: never inspect or convert.
+*.ico   binary
+*.jpg   binary
+*.jpeg  binary
+*.png   binary
+*.woff  binary
+*.woff2 binary
