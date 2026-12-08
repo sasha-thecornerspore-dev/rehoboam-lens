@@ -23,15 +23,13 @@ describe("security middleware", () => {
   });
 
   describe("corsMiddleware", () => {
-    it("sets CORS headers for allowed production origin", async () => {
+    it("does not set CORS headers for the upstream origin", async () => {
       const res = await createApp().request("/api/test", {
         headers: { Origin: "https://rehoboam.valuecodes.fi" },
       });
 
       expect(res.status).toBe(200);
-      expect(res.headers.get("Access-Control-Allow-Origin")).toBe(
-        "https://rehoboam.valuecodes.fi"
-      );
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBeNull();
     });
 
     it("sets CORS headers for allowed localhost origin", async () => {
@@ -58,7 +56,7 @@ describe("security middleware", () => {
       const res = await createApp().request("/api/test", {
         method: "OPTIONS",
         headers: {
-          Origin: "https://rehoboam.valuecodes.fi",
+          Origin: "http://localhost:3000",
           "Access-Control-Request-Method": "GET",
         },
       });
@@ -71,7 +69,7 @@ describe("security middleware", () => {
 
     it("exposes X-Request-Id header", async () => {
       const res = await createApp().request("/api/test", {
-        headers: { Origin: "https://rehoboam.valuecodes.fi" },
+        headers: { Origin: "http://localhost:3000" },
       });
 
       expect(res.headers.get("Access-Control-Expose-Headers")).toContain(

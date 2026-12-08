@@ -10,14 +10,14 @@ Cloudflare Dashboard → **Security** → **WAF** → **Rate limiting rules** �
 
 ### Rule spec
 
-| Field             | Value                                                                                  |
-| ----------------- | -------------------------------------------------------------------------------------- |
-| Rule name         | `Rehoboam API Rate Limit`                                                              |
-| Expression        | `(http.request.uri.path matches "^/api/") and (http.host eq "rehoboam.valuecodes.fi")` |
-| Requests          | `100` per `60` seconds                                                                 |
-| Characteristics   | IP address                                                                             |
-| Mitigation action | Block (returns 429)                                                                    |
-| Block duration    | 60 seconds                                                                             |
+| Field             | Value                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| Rule name         | `Rehoboam API Rate Limit`                                                            |
+| Expression        | `(http.request.uri.path matches "^/api/") and (http.host eq "rehoboam.example.com")` |
+| Requests          | `100` per `60` seconds                                                               |
+| Characteristics   | IP address                                                                           |
+| Mitigation action | Block (returns 429)                                                                  |
+| Block duration    | 60 seconds                                                                           |
 
 ### Rollout procedure
 
