@@ -4,20 +4,25 @@ import process from "node:process";
 import { defineConfig } from "vite";
 import type { Plugin } from "vite";
 
+// Cloudflare Web Analytics. The token upstream hard-coded here reported
+// into THEIR analytics account, so it is now read from the environment and
+// the beacon is omitted entirely when unset.
+const beaconToken = process.env.REHOBOAM_CF_BEACON_TOKEN ?? "";
+const hasBeacon = beaconToken !== "";
+
 const cloudflareAnalytics = (): Plugin => ({
   name: "cloudflare-analytics",
   transformIndexHtml: {
     order: "post",
     handler: (_, ctx) =>
-      ctx.bundle
+      ctx.bundle && hasBeacon
         ? [
             {
               tag: "script",
               attrs: {
                 defer: true,
                 src: "https://static.cloudflareinsights.com/beacon.min.js",
-                "data-cf-beacon":
-                  '{"token": "caa6f78379254d678e20950e5b7d9bbc"}',
+                "data-cf-beacon": `{"token": "${beaconToken}"}`,
               },
               injectTo: "body",
             },

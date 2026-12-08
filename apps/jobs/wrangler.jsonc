@@ -30,7 +30,8 @@
     {
       "binding": "DB",
       "database_name": "rehoboam-jobs-db",
-      "database_id": "0a4c36ee-f8ef-415e-ae45-6b985510fad4",
+      // Placeholder. Replace with your own D1 id before any remote command.
+      "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "drizzle",
     },
   ],

@@ -11,12 +11,11 @@
     "enabled": true,
   },
   "compatibility_flags": ["nodejs_compat"],
-  "routes": [
-    {
-      "pattern": "rehoboam.valuecodes.fi/api/*",
-      "zone_name": "valuecodes.fi",
-    },
-  ],
+  /**
+   * No route is configured. Upstream bound this worker to
+   * rehoboam.valuecodes.fi on its own zone; add your own pattern and
+   * zone_name here before deploying.
+   */
   /**
    * D1 Database bindings
    * https://developers.cloudflare.com/d1/
@@ -25,7 +24,8 @@
     {
       "binding": "DB",
       "database_name": "rehoboam-jobs-db",
-      "database_id": "0a4c36ee-f8ef-415e-ae45-6b985510fad4",
+      // Placeholder. Replace with your own D1 id before any remote command.
+      "database_id": "00000000-0000-0000-0000-000000000000",
     },
   ],
 }
