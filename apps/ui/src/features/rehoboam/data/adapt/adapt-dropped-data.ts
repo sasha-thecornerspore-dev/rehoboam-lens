@@ -62,8 +62,18 @@ const SEVERITY_WORDS: Readonly<Partial<Record<string, WorldEventSeverity>>> = {
 
 const TIME_NAME =
   /date|time|when|created|updated|published|filed|occurred|stamp|day/i;
-const TITLE_NAME =
-  /title|name|subject|headline|event|message|label|summary|description|text/i;
+/**
+ * A headline column. Kept apart from SUMMARY_NAME because a news feed carries
+ * both: `title` is the headline and `description` is the body text. These used
+ * to share one pattern, so both scored the same name bonus and the longer body
+ * column won the title role on length alone -- the ring then showed a
+ * paragraph where a headline belonged.
+ */
+const TITLE_NAME = /title|headline|subject|name|event|message|label/i;
+
+/** A body column: eligible for the title role, but only if no headline exists. */
+const SUMMARY_NAME =
+  /summary|description|text|body|content|abstract|excerpt|snippet/i;
 const SEVERITY_NAME =
   /severity|level|priority|risk|impact|urgency|status|grade/i;
 const CATEGORY_NAME =
@@ -281,7 +291,18 @@ const inferMapping = (
     }
 
     const uniqueness = p.distinctCount;
-    const nameBonus = TITLE_NAME.test(p.name) ? 2 : 0;
+
+    // A headline name outranks a body name by 2.5, which is more than the
+    // length and uniqueness terms can close (their combined maximum is 1.5).
+    // So a column named `title` always beats one named `description`, while a
+    // body column is still picked when the data carries no headline at all.
+    let nameBonus = 0;
+    if (TITLE_NAME.test(p.name)) {
+      nameBonus = 3;
+    } else if (SUMMARY_NAME.test(p.name)) {
+      nameBonus = 0.5;
+    }
+
     const lengthBonus = Math.min(p.averageLength, 80) / 80;
 
     return nameBonus + lengthBonus + Math.min(uniqueness, 200) / 400;
