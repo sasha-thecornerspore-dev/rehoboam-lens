@@ -17,6 +17,38 @@
    * zone_name here before deploying.
    */
   /**
+   * Workers AI binding, used only by POST /api/chat.
+   * https://developers.cloudflare.com/workers-ai/configuration/bindings/
+   *
+   * This endpoint is public and unauthenticated, and every call to it spends
+   * Workers AI neurons on this account. That is why the rate limit below is
+   * not optional. Remove this binding to switch /api/chat off: the route then
+   * answers 503 and the rest of the API is unaffected.
+   */
+  "ai": {
+    "binding": "AI",
+  },
+  /**
+   * Rate limit for POST /api/chat.
+   * https://developers.cloudflare.com/workers-ai/platform/limits/
+   *
+   * Counted per client IP, per Cloudflare location, so the effective ceiling
+   * for one caller is higher than 12/min across locations -- it is a brake on
+   * runaway cost, not an access control. `period` accepts only 10 or 60.
+   * `namespace_id` is an arbitrary integer that scopes the counter within this
+   * account; change it only to stop sharing counters with another worker.
+   */
+  "ratelimits": [
+    {
+      "name": "CHAT_RATE_LIMIT",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 12,
+        "period": 60,
+      },
+    },
+  ],
+  /**
    * D1 Database bindings
    * https://developers.cloudflare.com/d1/
    */

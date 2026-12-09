@@ -404,6 +404,139 @@ const readFeed = async (feed) => {
   }
 };
 
+// --- offline chat ------------------------------------------------------
+// The deployed worker answers /api/chat with Workers AI. There is no Workers
+// AI here, and inventing one would mean shipping a fake: this answers from
+// the context the client sends and nothing else, deterministically, and says
+// so through `mode: "offline"` so the UI can label the reply rather than pass
+// it off as inference.
+//
+// It is also the contract test for the real route: same request shape, same
+// response shape, no account required.
+const SEVERITY_ORDER = ["critical", "high", "medium", "low"];
+
+const countBy = (items, read) =>
+  items.reduce((acc, item) => {
+    const key = read(item);
+    if (key !== null && key !== undefined) {
+      acc.set(key, (acc.get(key) ?? 0) + 1);
+    }
+    return acc;
+  }, new Map());
+
+const topEntries = (counts, limit) =>
+  [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
+
+const describeSeverities = (context) => {
+  const counts = countBy(context, (event) => event.severity);
+  const parts = SEVERITY_ORDER.filter((level) => counts.has(level)).map(
+    (level) => `${counts.get(level)} ${level}`
+  );
+  return parts.length === 0 ? "none classified" : parts.join(", ");
+};
+
+const answerOffline = (question, context) => {
+  if (context.length === 0) {
+    return "The ring is empty, so I have nothing to read. Load a feed or drop a dataset and ask again.";
+  }
+
+  const asked = question.toLowerCase();
+  const total = context.length;
+
+  if (/\b(?:how many|counts?|totals?|number of)\b/.test(asked)) {
+    return `${total} events are on the ring: ${describeSeverities(context)}.`;
+  }
+
+  if (/\b(?:severe|severity|critical|worst|urgent|serious)\b/.test(asked)) {
+    const worst = SEVERITY_ORDER.find((level) =>
+      context.some((event) => event.severity === level)
+    );
+    const matches = context.filter((event) => event.severity === worst);
+    const titles = matches
+      .slice(0, 3)
+      .map((event) => event.title)
+      .join("; ");
+    return `The highest severity on the ring is ${worst}, on ${matches.length} of ${total} events: ${titles}.`;
+  }
+
+  if (/\b(?:where|locations?|countr(?:y|ies)|regions?|places?)\b/.test(asked)) {
+    const counts = countBy(context, (event) => event.location);
+    if (counts.size === 0) {
+      return `None of the ${total} events on the ring carry a location the classifier recognised.`;
+    }
+    const named = topEntries(counts, 4)
+      .map(([place, count]) => `${place} (${count})`)
+      .join(", ");
+    return `Locations on the ring, most frequent first: ${named}.`;
+  }
+
+  if (/\b(?:latest|newest|recent|just|now)\b/.test(asked)) {
+    const newest = [...context].sort((a, b) => b.date.localeCompare(a.date))[0];
+    return `The newest event on the ring is from ${newest.date}: ${newest.title} (${newest.severity}, ${newest.location ?? "no location"}).`;
+  }
+
+  if (/\b(?:categor|topic|theme|about)/.test(asked)) {
+    const counts = countBy(context, (event) => event.category);
+    if (counts.size === 0) {
+      return `The ${total} events on the ring are uncategorised.`;
+    }
+    const named = topEntries(counts, 4)
+      .map(([category, count]) => `${category} (${count})`)
+      .join(", ");
+    return `Categories on the ring: ${named}.`;
+  }
+
+  return `Offline console: no language model here, so I only read the ring. It holds ${total} events (${describeSeverities(context)}). Ask about counts, severity, locations, categories, or the latest event.`;
+};
+
+const readJsonBody = (req) =>
+  new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      // Matches the caps in packages/types/src/chat.ts. Without a limit a dev
+      // server happily buffers whatever it is sent.
+      if (size > 64 * 1024) {
+        reject(new Error("request body too large"));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      } catch (error) {
+        reject(error);
+      }
+    });
+    req.on("error", reject);
+  });
+
+const handleChat = async (req) => {
+  const body = await readJsonBody(req);
+  const messages = Array.isArray(body?.messages) ? body.messages : [];
+  const context = Array.isArray(body?.context) ? body.context : [];
+  const last = messages.at(-1);
+
+  if (last?.role !== "user" || typeof last.content !== "string") {
+    return {
+      status: 400,
+      body: { error: "the last message must come from the user" },
+    };
+  }
+
+  return {
+    status: 200,
+    body: {
+      reply: answerOffline(last.content, context),
+      mode: "offline",
+      model: null,
+      groundedEventCount: context.length,
+    },
+  };
+};
+
 const send = (res, status, body) => {
   res.statusCode = status;
   res.end(JSON.stringify(body));
@@ -412,7 +545,14 @@ const send = (res, status, body) => {
 http
   .createServer((req, res) => {
     res.setHeader("access-control-allow-origin", "*");
+    res.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
+    res.setHeader("access-control-allow-headers", "content-type");
     res.setHeader("content-type", "application/json");
+
+    if (req.method === "OPTIONS") {
+      res.statusCode = 204;
+      return res.end();
+    }
 
     const url = new URL(req.url ?? "/", "http://localhost:3001");
 
@@ -430,6 +570,16 @@ http
         200,
         FEEDS.map(({ slug, label }) => ({ slug, label }))
       );
+    }
+
+    if (url.pathname === "/api/chat") {
+      if (req.method !== "POST") {
+        return send(res, 405, { error: "use POST" });
+      }
+
+      return handleChat(req)
+        .then((result) => send(res, result.status, result.body))
+        .catch((error) => send(res, 400, { error: String(error) }));
     }
 
     if (url.pathname === "/api/feed") {
@@ -452,5 +602,5 @@ http
     return send(res, 404, {});
   })
   .listen(3001, "127.0.0.1", () =>
-    console.log("stub on 127.0.0.1:3001 (events, stats, feeds, feed)")
+    console.log("stub on 127.0.0.1:3001 (events, stats, feeds, feed, chat)")
   );

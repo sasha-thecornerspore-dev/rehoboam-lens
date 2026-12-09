@@ -15,9 +15,13 @@ import { secureHeaders } from "hono/secure-headers";
  */
 const ALLOWED_ORIGINS = ["http://localhost:3000"];
 
+// POST is here for `/api/chat`, which takes a JSON body; the other routes are
+// read-only. `Content-Type` has to be allowed with it, because a JSON body
+// makes the request non-simple and the browser preflights it.
 const corsMiddleware = cors({
   origin: ALLOWED_ORIGINS,
-  allowMethods: ["GET", "OPTIONS"],
+  allowMethods: ["GET", "POST", "OPTIONS"],
+  allowHeaders: ["Content-Type"],
   exposeHeaders: ["X-Request-Id"],
 });
 

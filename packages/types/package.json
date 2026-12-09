@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/rehoboam.ts"
+    ".": "./src/rehoboam.ts",
+    "./chat": "./src/chat.ts"
   },
   "imports": {
     "#*": "./src/*.ts"

@@ -4,6 +4,8 @@
 
 The `/api/events` Worker endpoint is protected by a 5-minute edge cache (per origin), so most traffic never reaches the Worker. Rate limiting is most effective at the CDN layer — before the cache is even consulted — using a Cloudflare WAF rate limiting rule.
 
+`POST /api/chat` is the exception and needs a limit of its own. It is public, unauthenticated, uncacheable, and every call spends Workers AI neurons on the account that deployed it. It carries a `ratelimits` binding in `apps/api/wrangler.jsonc` (12 requests per minute, keyed on `CF-Connecting-IP`), which runs inside the Worker, after the request has already arrived. Treat it as a brake on runaway cost rather than an access control: the count is per Cloudflare location, so the effective ceiling for one caller across locations is higher than 12. A WAF rule in front of it is still worth having. Removing the `ai` binding switches the endpoint off entirely.
+
 ### Where to configure
 
 Cloudflare Dashboard → **Security** → **WAF** → **Rate limiting rules** → Create rule.

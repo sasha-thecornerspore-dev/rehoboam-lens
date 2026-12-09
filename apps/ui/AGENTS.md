@@ -30,6 +30,7 @@ Use it with the repo-level guide at the root: `AGENTS.md`.
 - Event callout overlay: `src/features/rehoboam/overlay/callout-overlay.tsx` (geometry, debug flags and the cycle/motion hooks in `callout-geometry.ts`, `callout-debug.ts`, `use-callout-cycle.ts`, `use-callout-motion.ts`)
 - Intro callout overlay: `src/features/rehoboam/overlay/intro-callout-overlay.tsx`
 - Event list panel: `src/features/rehoboam/overlay/event-list-panel.tsx`
+- Console (chat + voice): `src/features/console/console-panel.tsx`, with `use-chat.ts`, `use-voice.ts`, `speech-recognition.ts`, `build-chat-context.ts` and `console-panel.css`
 - Data source + pipeline: `src/features/rehoboam/data/source.ts`
 - Data transforms: `src/features/rehoboam/data/normalize.ts`, `src/features/rehoboam/data/dedupe.ts`
 - Boot refresh: `src/features/rehoboam/data/bootstrap.ts`
@@ -43,6 +44,9 @@ Use it with the repo-level guide at the root: `AGENTS.md`.
 - Active implementation is V2 under `src/features/rehoboam/**`; legacy V1 sources were removed.
 - Current Canvas2D frame pipeline: background -> rings -> divergence -> sweep.
 - `src/features/rehoboam/render/canvas2d/passes/event-contour-pass.ts` exists but is not wired into `Renderer2D`.
+- `src/features/console` posts the events currently on the ring to `POST /api/chat` with each question, because the worker holds no session. `build-chat-context.ts` sorts newest first before truncating to the contract cap, and maps a category the shared enum does not know to `null` -- a dropped CSV can carry any value in that column, and sending it through would fail validation for the whole request.
+- Voice is the Web Speech API, read off `globalThis` at import time in `speech-recognition.ts`: recognition is still vendor-prefixed in Chromium and absent in Firefox, so the panel renders without the mic button rather than breaking. Recognition needs a secure context -- `http://localhost` counts, a bare LAN IP does not, which is what `REHOBOAM_CERT_DIR` in `vite.config.ts` is for. Reading replies aloud is off by default: a page that starts talking unprompted leaks the reply to the room.
+- `public/_headers` sets `microphone=(self)` in `Permissions-Policy` for that mic. `connect-src self` in the CSP already covers `/api/chat`, because the UI and the API share a hostname in the intended deployment.
 - Scene boot loads directly from `/api/events` with no client-side event persistence.
 - Playback sequencing relies on timers/RAF and refs for interaction synchronization.
 - Rendering quality is tiered by viewport/device capability (ring count + divergence samples).

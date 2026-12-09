@@ -118,7 +118,27 @@ const pickRandomClusterTarget = (
   return candidateTargets[randomIndex] ?? clusterTargets[0];
 };
 
+/**
+ * What the scene's live region announces for the focused marker.
+ *
+ * Lives here rather than in the component so the wording is testable and the
+ * scene file stays inside the 400-code-line cap.
+ */
+const describeActiveEvent = (
+  activeEventAngle: ComputedEventAngle | null
+): string => {
+  if (activeEventAngle === null) {
+    return "";
+  }
+
+  const event = activeEventAngle.event;
+  const location = event.location?.label ?? "Unknown location";
+
+  return `Now showing: ${event.title}, ${location}, ${event.severity} severity`;
+};
+
 export {
+  describeActiveEvent,
   getMarkerAnchorRadius,
   getNextAutoEventId,
   pickRandomClusterTarget,

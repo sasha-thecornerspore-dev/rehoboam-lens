@@ -214,6 +214,38 @@ events:
 - `recentActivity` (`{ date: YYYY-MM-DD, count: number }[]`) — seven-day
   oldest-to-newest activity series
 
+### Console Contract (POST /api/chat)
+
+`apps/ui/src/features/console` asks questions about the events the ring is
+currently showing. The worker holds no session, so each request carries both
+halves of the context, and both are capped by `ChatRequestSchema` in
+`@repo/types/chat`:
+
+- `messages` (`{ role: "user" | "assistant", content: string }[]`) — the
+  conversation, oldest first, at most 12 turns of at most 2000 characters each.
+  The last one must come from the user.
+- `context` (`{ title, date, location, severity, category }[]`) — the ring
+  snapshot, at most 40 events. `location` and `category` are nullable: a
+  dropped dataset may carry a category the shared enum does not know, and
+  `build-chat-context.ts` maps those to `null` rather than failing the whole
+  request.
+
+The reply is `{ reply, mode, model, groundedEventCount }`, where `mode` is
+`"model"` (Workers AI) or `"offline"` (the deterministic summariser in
+`dev-stub-api.mjs`). The UI labels an `offline` reply so it does not read as
+inference.
+
+The snapshot reaches the model inside `<<<RING_DATA` / `RING_DATA>>>`
+markers, with those markers stripped from every field a feed controls. Titles
+originate in third-party RSS, so a headline carrying instructions is a
+realistic input rather than a hypothetical one. Prompt framing is mitigation,
+not a guarantee: the endpoint is read-only and holds no credentials, so a
+successful injection yields a wrong answer in a chat bubble and nothing more.
+
+Without an `ai` binding the route answers 503 and the rest of the API is
+unaffected. Without a `CHAT_RATE_LIMIT` binding there is no rate limit, which
+is why `apps/api/wrangler.jsonc` ships one.
+
 ### Normalization and Dedupe Pipeline
 
 `runEventPipeline(input)` behavior:

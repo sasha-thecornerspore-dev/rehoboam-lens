@@ -1,0 +1,170 @@
+/*
+ * The console sits over the instrument, bottom right, and is closed by
+ * default: the ring is the thing on screen, and a chat box permanently
+ * covering a quarter of it would be the wrong trade.
+ *
+ * Colours come from the scene's own tokens rather than new ones, so the panel
+ * follows the instrument into whatever palette it is in.
+ */
+.console-panel__launch,
+.console-panel {
+  position: absolute;
+  right: clamp(0.5rem, 2vw, 1.5rem);
+  bottom: clamp(0.5rem, 2vw, 1.5rem);
+  z-index: 5;
+  color: var(--rehoboam-ink, #1a1a1a);
+  font: inherit;
+}
+
+.console-panel__launch {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.console-panel__launch:hover,
+.console-panel__launch:focus-visible {
+  opacity: 1;
+}
+
+.console-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 0.75rem;
+  border: 1px solid color-mix(in srgb, currentcolor 35%, transparent);
+  border-radius: 0.5rem;
+  /* Translucent rather than opaque: the divergence field stays visible
+     behind the panel, which is the point of overlaying it. */
+  background: color-mix(
+    in srgb,
+    var(--rehoboam-bg-start, #f1f1ef) 88%,
+    transparent
+  );
+  backdrop-filter: blur(6px);
+}
+
+.console-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.console-panel__title {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.console-panel__actions,
+.console-panel__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.console-panel__chip {
+  font: inherit;
+  font-size: 0.68rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.console-panel__chip[aria-pressed="true"],
+.console-panel__chip:hover:not(:disabled),
+.console-panel__chip:focus-visible {
+  opacity: 1;
+}
+
+.console-panel__chip:disabled {
+  cursor: default;
+  opacity: 0.25;
+}
+
+.console-panel__transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  /* Capped so a long exchange scrolls inside the panel instead of growing it
+     off the top of the instrument. */
+  max-height: min(16rem, 34vh);
+  overflow-y: auto;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.console-panel__turn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin: 0;
+}
+
+.console-panel__turn--user {
+  opacity: 0.65;
+}
+
+.console-panel__role,
+.console-panel__mode {
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.5;
+}
+
+.console-panel__hint {
+  margin: 0;
+  font-size: 0.7rem;
+  opacity: 0.5;
+}
+
+.console-panel__error {
+  margin: 0;
+  font-size: 0.72rem;
+  color: #a4303f;
+}
+
+.console-panel__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.console-panel__input {
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid color-mix(in srgb, currentcolor 35%, transparent);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: inherit;
+  resize: vertical;
+}
+
+.console-panel__controls {
+  justify-content: flex-end;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .console-panel {
+    background: var(--rehoboam-bg-start, #f1f1ef);
+    backdrop-filter: none;
+  }
+}

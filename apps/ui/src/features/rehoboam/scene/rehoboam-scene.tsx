@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 
+import { ConsolePanel } from "~/features/console/console-panel";
 import { refreshEventsFromSourceWithStatus } from "~/features/rehoboam/data/bootstrap";
 import { createApiEventSource } from "~/features/rehoboam/data/source";
 import { DEFAULT_DPR_CAP } from "~/features/rehoboam/engine/defaults";
@@ -34,6 +35,7 @@ import { CalloutOverlay } from "~/features/rehoboam/overlay/callout-overlay";
 import { IntroCalloutOverlay } from "~/features/rehoboam/overlay/intro-callout-overlay";
 
 import {
+  describeActiveEvent,
   getMarkerAnchorRadius,
   getNextAutoEventId,
   pickRandomClusterTarget,
@@ -181,16 +183,10 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
     };
   }, [activeClusterTarget, activeEventAngle, instrumentSize]);
   const hudQualityTier: SceneQualityTier = qualityProfile.tier;
-  const activeEventAnnouncement = useMemo(() => {
-    if (activeEventAngle === null) {
-      return "";
-    }
-
-    const event = activeEventAngle.event;
-    const location = event.location?.label ?? "Unknown location";
-
-    return `Now showing: ${event.title}, ${location}, ${event.severity} severity`;
-  }, [activeEventAngle]);
+  const activeEventAnnouncement = useMemo(
+    () => describeActiveEvent(activeEventAngle),
+    [activeEventAngle]
+  );
 
   useEffect(() => {
     autoCycleEventIdsRef.current = autoCycleEventIds;
@@ -434,6 +430,7 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
         </p>
         <FeedPicker dataDrop={dataDrop} />
         <DroppedDataPanel dataDrop={dataDrop} />
+        <ConsolePanel events={activeEvents} />
         {dataDrop.error === null ? null : (
           <p className="rehoboam-scene__data-error">{dataDrop.error}</p>
         )}

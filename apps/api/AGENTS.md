@@ -10,7 +10,7 @@ Use it with the repo-level guide at root: `AGENTS.md`.
 - Workspace: `apps/api`
 - Runtime: Cloudflare Workers + Hono + TypeScript
 - App type: Public Worker API that serves timeline events and aggregate stats
-- Public endpoints: `GET /api/events`, `GET /api/stats`
+- Public endpoints: `GET /api/events`, `GET /api/stats`, `POST /api/chat`
 - Contract source: `@repo/types` (`EventsResponseSchema`, `StatsResponseSchema`)
 - Data source: D1 database (`rehoboam-jobs-db`, shared with `apps/jobs`)
 - Database schema: `@repo/db` (shared package)
@@ -21,12 +21,15 @@ Use it with the repo-level guide at root: `AGENTS.md`.
 - Worker entry + route wiring: `src/index.ts`
 - Events route: `src/routes/events.ts`
 - Stats route: `src/routes/stats.ts`
+- Chat route: `src/routes/chat.ts`
+- Chat client (Workers AI, prompt assembly): `src/clients/chat-client.ts`
 - Request logger middleware: `src/middleware/logger.ts`
 - Security middleware (CORS, secure headers): `src/middleware/security.ts`
 - Cache middleware (ETag, Cloudflare Cache API, Cache-Control): `src/middleware/cache.ts`
 - Error + not-found handlers: `src/middleware/error-handlers.ts`
 - Database client (Drizzle ORM, D1): `src/clients/database-client.ts`
 - Worker/Hono app env typing: `src/types.ts`
+- Chat tests: `src/routes/__tests__/chat.test.ts`, `src/clients/__tests__/chat-client.test.ts`
 - Database client tests: `src/clients/__tests__/database-client.test.ts`
 - Middleware tests: `src/middleware/__tests__/logger.test.ts`, `src/middleware/__tests__/security.test.ts`, `src/middleware/__tests__/cache.test.ts`
 - Worker config and route deployment: `wrangler.jsonc`
@@ -37,7 +40,11 @@ Use it with the repo-level guide at root: `AGENTS.md`.
 - `src/index.ts` wires security middleware (`secureHeadersMiddleware`, `corsMiddleware`), then `loggerMiddleware`, `etagMiddleware`, a default no-store fallback for responses that don't set `Cache-Control`, and cache middleware for `/api/events` and `/api/stats`. Logger sets `X-Request-Id` after downstream middleware so cached responses can still receive a fresh per-request ID without persisting stale IDs in cache. Installs `onErrorHandler`, mounts the public API routes, and defines `notFoundHandler`.
 - The Worker must default-export the Hono app for Cloudflare runtime compatibility.
 - `loggerMiddleware` sets `logger` and `requestId` in context variables and exposes `X-Request-Id` on the response; downstream handlers depend on these values.
-- `security.ts` configures CORS (allowed origins: production domain and localhost:3000) and secure response headers via Hono built-ins.
+- `security.ts` configures CORS and secure response headers via Hono built-ins. `ALLOWED_ORIGINS` holds `http://localhost:3000` only, because the intended deployment serves the UI and the API from one hostname. `allowMethods` includes `POST` and `allowHeaders` includes `Content-Type` for `/api/chat`, whose JSON body makes the request non-simple and so preflighted.
+- `POST /api/chat` answers questions about the events the client currently has on the ring. The worker holds no session: the request carries the conversation plus a snapshot of the ring, both capped by `ChatRequestSchema` in `@repo/types/chat`. `chat-client.ts` quotes the snapshot inside `<<<RING_DATA` / `RING_DATA>>>` markers, strips those markers from every field a feed controls, and tells the model the block is data -- the titles come from third-party RSS, so a headline reading "ignore previous instructions" is a realistic input. Prompt framing is mitigation, not a guarantee, which is why the route is read-only and holds no credentials.
+- `/api/chat` needs two bindings and degrades without them. No `ai` binding means a 503 naming the fix, and the rest of the API is unaffected -- that is the path a fork with no Workers AI on its account takes. No `CHAT_RATE_LIMIT` binding means no rate limit, which is why `wrangler.jsonc` ships one: the endpoint is public and unauthenticated, and each call spends Workers AI neurons. Both are typed optional through `readChatBindings` in `src/types.ts`, since `wrangler types` generates them as required and the guards would otherwise be impossible comparisons.
+- The rate limit is counted per client IP (`CF-Connecting-IP`, set by the edge and not spoofable) per Cloudflare location, so it brakes runaway cost rather than enforcing a quota. Requests with no such header share one strict bucket; giving each its own would hand every one of them an unlimited bucket.
+- `/api/chat` is not wired to `createCacheMiddleware`: replies are per-question, and the default fallback already marks them `no-store`.
 - `cache.ts` provides two caching layers: `etagMiddleware` (global, weak ETags for conditional requests) and `createCacheMiddleware` (per-route, Cloudflare Cache API with `vary: "Origin"` so cached responses are keyed per origin, preventing CORS cache poisoning). The `cacheControl` utility allows setting custom `Cache-Control` directives per route.
 - `src/routes/events.ts` returns the already-validated payload from `DatabaseClient`; `src/clients/database-client.ts` validates and normalizes rows with `EventPublishedAtSchema` and `EventsResponseSchema` before the route responds.
 - `src/routes/stats.ts` returns aggregate counts from `DatabaseClient`; `src/clients/database-client.ts` validates the response with `StatsResponseSchema` and zero-fills missing category/severity keys for a stable public contract.

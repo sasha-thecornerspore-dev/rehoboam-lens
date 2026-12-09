@@ -8,6 +8,7 @@ import {
 import { notFoundHandler, onErrorHandler } from "./middleware/error-handlers";
 import { loggerMiddleware } from "./middleware/logger";
 import { corsMiddleware, secureHeadersMiddleware } from "./middleware/security";
+import { chat } from "./routes/chat";
 import { events } from "./routes/events";
 import { stats } from "./routes/stats";
 import type { AppEnv } from "./types";
@@ -23,6 +24,9 @@ app.use("/api/events", createCacheMiddleware({ ttl: 300 }));
 app.use("/api/stats", createCacheMiddleware({ ttl: 600 }));
 app.onError(onErrorHandler);
 
+// /api/chat is deliberately absent from the cache middleware above: replies
+// are per-question and already carry no-store from the default fallback.
+app.route("/api/chat", chat);
 app.route("/api/events", events);
 app.route("/api/stats", stats);
 
