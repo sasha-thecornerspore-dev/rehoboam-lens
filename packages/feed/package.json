@@ -1,0 +1,29 @@
+{
+  "name": "@repo/feed",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./catalogue": "./src/catalogue.ts",
+    "./classify": "./src/classify.ts",
+    "./parse": "./src/parse.ts",
+    "./read": "./src/read.ts",
+    "./types": "./src/types.ts"
+  },
+  "imports": {
+    "#*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run --passWithNoTests",
+    "clean": "rm -rf .turbo node_modules .cache"
+  },
+  "dependencies": {
+    "@repo/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@repo/typescript": "workspace:*",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

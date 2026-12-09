@@ -246,6 +246,44 @@ Without an `ai` binding the route answers 503 and the rest of the API is
 unaffected. Without a `CHAT_RATE_LIMIT` binding there is no rate limit, which
 is why `apps/api/wrangler.jsonc` ships one.
 
+### Live Feed Contract (GET /api/feeds, GET /api/feed)
+
+`GET /api/feeds` returns the catalogue the picker renders, `{ slug, label }` per
+source and no URLs. The UI renders no picker at all when this 404s, so a
+deployment without the feed routes degrades to the D1-backed timeline rather
+than showing a dead control.
+
+`GET /api/feed` takes `slug` (comma-separated) or `url`, fetches each source,
+parses it and returns rows newest-first:
+
+```ts
+type FeedRow = {
+  date: string; // ISO 8601
+  title: string;
+  source: string; // the catalogue label, not the host
+  location: string | null;
+  severity: Severity;
+  link: string;
+  description: string; // stripped of markup, capped at 300 chars
+};
+```
+
+That is deliberately the shape the drag-and-drop adapter already accepts, so a
+feed and a dropped file travel the same path into the ring.
+
+`url` is honoured only for hosts already in the catalogue and only over https:
+the allowlist is the SSRF boundary, not a convenience. An unknown slug is
+skipped, an empty selection falls back to the first feed, and 502 is returned
+only when every requested publisher failed.
+
+RSS carries neither severity nor location, so `@repo/feed/classify` supplies
+both from a keyword heuristic. This is the same slot `apps/jobs` fills with
+Workers AI behind its `AiProcessor` interface; doing it locally keeps the
+on-demand route free of per-request inference cost. It is a hint, not
+analysis, and `classify.ts` documents where it is wrong.
+
+---
+
 ### Normalization and Dedupe Pipeline
 
 `runEventPipeline(input)` behavior:
@@ -460,10 +498,11 @@ Current test modules under `apps/ui/src/tests/rehoboam/**` cover:
 
 ## Shared Packages
 
-| Package        | Path              | Purpose                                                             |
-| -------------- | ----------------- | ------------------------------------------------------------------- |
-| `@repo/logger` | `packages/logger` | Structured JSON logger with leveled output and per-instance context |
-| `@repo/types`  | `packages/types`  | Shared Zod schemas and inferred types for the Rehoboam API contract |
+| Package        | Path              | Purpose                                                                  |
+| -------------- | ----------------- | ------------------------------------------------------------------------ |
+| `@repo/logger` | `packages/logger` | Structured JSON logger with leveled output and per-instance context      |
+| `@repo/types`  | `packages/types`  | Shared Zod schemas and inferred types for the Rehoboam API contract      |
+| `@repo/feed`   | `packages/feed`   | Feed allowlist, RSS/Atom parser and keyword severity/location classifier |
 
 ---
 

@@ -25,5 +25,8 @@
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "turbo": "catalog:"
+  },
+  "dependencies": {
+    "@repo/feed": "workspace:*"
   }
 }

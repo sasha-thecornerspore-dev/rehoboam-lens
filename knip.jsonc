@@ -5,14 +5,20 @@
   // scene (see docs/architecture.md).
   "ignoreFiles": [
     "apps/ui/src/features/rehoboam/render/canvas2d/passes/event-contour-pass.ts",
-    // Dev-only: stands in for the API worker so the UI runs without
-    // Cloudflare. Launched by start-rehoboam.cmd, never imported.
-    "dev-stub-api.mjs",
   ],
   "ignoreIssues": {
     "apps/ui/src/features/rehoboam/overlay/event-list-panel.tsx": [
       "exports",
       "types",
     ],
+  },
+  "workspaces": {
+    ".": {
+      // Dev-only: stands in for the API worker so the UI runs without
+      // Cloudflare. Launched by start-rehoboam.cmd and never imported -- but
+      // it imports @repo/feed, so it has to be an entry point rather than an
+      // ignored file, or the root dependency on that package reads as unused.
+      "entry": ["dev-stub-api.mjs"],
+    },
   },
 }
