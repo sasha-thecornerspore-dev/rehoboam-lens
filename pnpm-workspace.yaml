@@ -22,8 +22,8 @@ catalog:
   # D1 access. packages/db owns the schema; apps/api reads it and apps/jobs
   # writes it, so all three must agree on one query builder.
   drizzle-orm: 0.45.4
-  fast-xml-parser: 5.11.2
-  hono: 4.13.13
+  fast-xml-parser: 5.12.1
+  hono: 4.13.22
   jsdom: 30.1.2
   knip: 6.41.0
   motion: 13.5.1
@@ -45,7 +45,7 @@ catalog:
   wrangler: 4.149.0
   # Schemas shared across the API boundary. Declared in packages/types and
   # used directly by apps/api (request validation) and apps/jobs (feed parsing).
-  zod: 4.6.5
+  zod: 4.6.7
   zx: 8.8.5
 
 # Skipped by `pnpm up --latest`. `@types/node` must track the Node major in
@@ -73,6 +73,19 @@ overrides:
   # GHSA-68fv-2mgg-jv7q: postcss (via vite/vitest) and css-tree declare
   # `source-map-js` `^1.2.1`, so no parent bump moves it off 1.2.1.
   "source-map-js@<1.2.2": 1.2.2
+  # undici: two major lines are in the tree at once -- 7.x under wrangler and
+  # miniflare, 8.x under vitest -- so each needs its own floor. A single
+  # override would drag one line onto the other's major.
+  "undici@<7.30.1": 7.30.1
+  "undici@>=8.0.0 <8.13.1": 8.13.1
+  # ws, via wrangler's inspector proxy.
+  "ws@<8.23.0": 8.23.0
+  # terser, via vite's optional minifier.
+  "terser@<5.51.4": 5.51.4
+  # GHSA-mrhx-c7xc-m3w5, zod memory exhaustion on oversized collections. The
+  # workspaces take the fix from the catalog; this is for knip's own pinned
+  # 4.6.5, which no catalog bump reaches. Same major, so it is a patch lift.
+  "zod@<4.6.6": 4.6.7
 
 allowBuilds:
   # Vite, Vitest, drizzle-kit and wrangler all bundle through esbuild, whose
