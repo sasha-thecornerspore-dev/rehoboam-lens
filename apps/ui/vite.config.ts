@@ -1,5 +1,5 @@
 import react from "@vitejs/plugin-react";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { defineConfig } from "vite";
 import type { Plugin } from "vite";
@@ -31,6 +31,43 @@ const cloudflareAnalytics = (): Plugin => ({
   },
 });
 
+// The API origin has to appear in the CSP's connect-src or the browser
+// refuses the fetch before it is ever sent. CORS on the worker is not
+// enough: the two controls are independent, and only a real browser
+// enforces CSP, so no amount of curl or fetch checking reveals this.
+//
+// public/_headers is copied verbatim into the bundle, so the origin is
+// substituted here rather than committed, for the same reason it is a
+// repository variable and not a literal: it carries the account's
+// workers.dev subdomain. Unset, the placeholder is removed and connect-src
+// stays at 'self', which is what dev and a shared-hostname deployment want.
+const CSP_API_PLACEHOLDER = "__API_ORIGIN__";
+const apiOrigin = process.env.VITE_API_BASE ?? "";
+
+const apiOriginCsp = (): Plugin => ({
+  name: "api-origin-csp",
+  // closeBundle, not writeBundle: the public directory is copied as the
+  // bundle is written, so an earlier hook would be overwritten by the copy.
+  closeBundle: () => {
+    const headers = "dist/_headers";
+
+    if (!existsSync(headers)) {
+      return;
+    }
+
+    const contents = readFileSync(headers, "utf8");
+
+    writeFileSync(
+      headers,
+      contents.replace(
+        apiOrigin === "" ? ` ${CSP_API_PLACEHOLDER}` : CSP_API_PLACEHOLDER,
+        apiOrigin
+      ),
+      "utf8"
+    );
+  },
+});
+
 // Optional local TLS for LAN access. Point REHOBOAM_CERT_DIR at a directory
 // OUTSIDE this repository containing rehoboam-key.pem and rehoboam-cert.pem.
 // Left unset, dev and preview stay on plain HTTP, so CI and the Cloudflare
@@ -54,7 +91,7 @@ const proxy = {
 };
 
 export default defineConfig({
-  plugins: [react(), cloudflareAnalytics()],
+  plugins: [react(), cloudflareAnalytics(), apiOriginCsp()],
   resolve: { tsconfigPaths: true },
   server: { https, proxy },
   preview: { https, proxy },
