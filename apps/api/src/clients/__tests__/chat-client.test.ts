@@ -54,8 +54,31 @@ describe("chat client prompt assembly", () => {
       ]);
 
       expect(block).toContain("2 events");
-      expect(block).toContain("- 2026-12-01 | high | economy | Oslo | First");
-      expect(block).toContain("- 2026-12-01 | high | economy | Oslo | Second");
+      expect(block).toContain(
+        "- 2026-12-01 | high 3/4 | economy | Oslo | First"
+      );
+      expect(block).toContain(
+        "- 2026-12-01 | high 3/4 | economy | Oslo | Second"
+      );
+    });
+
+    it("numbers every severity so a comparison needs no judgement", () => {
+      // Asked which event was the most severe, the model named a `high` one
+      // over a `critical` one whenever the `high` one sat last in the block.
+      // Saying the order in the system prompt did not fix it; these numbers
+      // did, so the scale and the header that explains it are both pinned.
+      const block = buildContextBlock([
+        event({ severity: "low", title: "L" }),
+        event({ severity: "medium", title: "M" }),
+        event({ severity: "high", title: "H" }),
+        event({ severity: "critical", title: "C" }),
+      ]);
+
+      expect(block).toContain("| low 1/4 |");
+      expect(block).toContain("| medium 2/4 |");
+      expect(block).toContain("| high 3/4 |");
+      expect(block).toContain("| critical 4/4 |");
+      expect(block).toContain("severity rank/4");
     });
 
     it("says the ring is empty rather than sending a bare frame", () => {
