@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 import { interceptEventsApi } from "./fixtures/mock-api-events";
+import { interceptFeedApi } from "./fixtures/mock-api-feeds";
 
 test.describe("UI smoke tests", () => {
   test.beforeEach(async ({ page }) => {
     await interceptEventsApi(page);
+    await interceptFeedApi(page);
   });
 
   test("page loads and scene renders", async ({ page }) => {
@@ -98,6 +100,8 @@ test.describe("UI smoke tests", () => {
   test("scene renders with empty API response", async ({ page }) => {
     await page.unrouteAll();
     await interceptEventsApi(page, []);
+    // unrouteAll drops the beforeEach stubs, the feed ones included.
+    await interceptFeedApi(page);
     await page.goto("/");
 
     await expect(page.locator(".rehoboam-scene__instrument")).toBeVisible();
