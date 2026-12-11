@@ -12,10 +12,12 @@
   },
   "compatibility_flags": ["nodejs_compat"],
   /**
-   * No route is configured. Upstream bound this worker to
-   * rehoboam.valuecodes.fi on its own zone; add your own pattern and
-   * zone_name here before deploying.
+   * Served on workers.dev, not a custom domain. Upstream bound this worker to
+   * rehoboam.valuecodes.fi on its own zone, which this fork does not have, so
+   * there is nothing to point a route at. Add a `routes` pattern with
+   * `zone_name` here to move it onto a domain you control.
    */
+  "workers_dev": true,
   /**
    * Workers AI binding, used only by POST /api/chat.
    * https://developers.cloudflare.com/workers-ai/configuration/bindings/
@@ -57,7 +59,7 @@
       "binding": "DB",
       "database_name": "rehoboam-jobs-db",
       // Placeholder. Replace with your own D1 id before any remote command.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "769ae08d-f11b-4bf7-a0e9-0298690cc095",
     },
   ],
 }
