@@ -3,10 +3,11 @@ import type { ChatMessage, ChatResponse } from "@repo/types/chat";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { WorldEvent } from "~/features/rehoboam/engine/types";
+import { apiUrl } from "~/shared/utils/api-base";
 
 import { buildChatContext } from "./build-chat-context";
 
-const CHAT_ENDPOINT = "/api/chat";
+const CHAT_ENDPOINT = apiUrl("/api/chat");
 
 type ConsoleTurn = Readonly<{
   id: string;

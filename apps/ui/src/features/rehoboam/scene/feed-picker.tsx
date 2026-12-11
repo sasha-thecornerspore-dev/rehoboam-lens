@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { apiUrl } from "~/shared/utils/api-base";
+
 import type { DataDrop } from "./use-data-drop";
 
 type FeedOption = Readonly<{
@@ -11,7 +13,7 @@ type FeedPickerProps = Readonly<{
   dataDrop: DataDrop;
 }>;
 
-const FEEDS_ENDPOINT = "/api/feeds";
+const FEEDS_ENDPOINT = apiUrl("/api/feeds");
 
 const isFeedOption = (value: unknown): value is FeedOption => {
   if (typeof value !== "object" || value === null) {

@@ -10,6 +10,7 @@ import {
   reapplyMapping,
 } from "~/features/rehoboam/data/adapt/adapt-dropped-data";
 import type { Advisory } from "~/features/rehoboam/data/adapt/inspect-dropped";
+import { apiUrl } from "~/shared/utils/api-base";
 
 type DroppedData = Readonly<{
   fileName: string;
@@ -33,7 +34,7 @@ type DataDrop = Readonly<{
 }>;
 
 const MAX_BYTES = 8 * 1024 * 1024;
-const FEED_ENDPOINT = "/api/feed";
+const FEED_ENDPOINT = apiUrl("/api/feed");
 
 const useDataDrop = (
   instrumentRef: RefObject<HTMLElement | null>

@@ -2,6 +2,8 @@ import { StatsResponseSchema } from "@repo/types";
 import type { StatsResponse } from "@repo/types";
 import { useEffect, useState } from "react";
 
+import { apiUrl } from "~/shared/utils/api-base";
+
 type StatsStatus = "loading" | "success" | "error";
 
 type StatsState = Readonly<{
@@ -20,7 +22,7 @@ export const useStats = (): StatsState => {
 
     const load = async () => {
       try {
-        const response = await fetch("/api/stats", {
+        const response = await fetch(apiUrl("/api/stats"), {
           signal: abortController.signal,
         });
 

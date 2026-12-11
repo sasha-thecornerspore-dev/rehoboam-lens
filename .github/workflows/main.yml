@@ -113,6 +113,14 @@ jobs:
 
       - name: Build
         run: pnpm --filter rehoboam-ui build
+        env:
+          # The UI and the worker are on different hosts in this deployment,
+          # so the API origin has to be baked into the bundle; relative paths
+          # resolve against the Pages origin and hit the SPA fallback. Held as
+          # a repository variable rather than committed, because it carries
+          # the account's workers.dev subdomain. Unset, the build falls back
+          # to relative paths, which only work behind a shared hostname.
+          VITE_API_BASE: ${{ vars.VITE_API_BASE }}
 
       - name: Deploy Rehoboam UI to Cloudflare Pages
         run: pnpm --filter rehoboam-ui run deploy

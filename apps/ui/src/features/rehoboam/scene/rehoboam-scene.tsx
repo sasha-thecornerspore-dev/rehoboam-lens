@@ -33,6 +33,7 @@ import type {
 } from "~/features/rehoboam/overlay/callout-geometry";
 import { CalloutOverlay } from "~/features/rehoboam/overlay/callout-overlay";
 import { IntroCalloutOverlay } from "~/features/rehoboam/overlay/intro-callout-overlay";
+import { apiUrl } from "~/shared/utils/api-base";
 
 import {
   describeActiveEvent,
@@ -111,7 +112,10 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
   const latestRenderDiagnosticsRef = useRef<RehoboamRenderDiagnostics | null>(
     null
   );
-  const eventSource = useMemo(() => createApiEventSource("/api/events"), []);
+  const eventSource = useMemo(
+    () => createApiEventSource(apiUrl("/api/events")),
+    []
+  );
   const qualityProfile = useMemo(
     () =>
       resolveSceneQualityProfile({

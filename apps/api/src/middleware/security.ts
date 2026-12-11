@@ -13,7 +13,15 @@ import { secureHeaders } from "hono/secure-headers";
  * production origin here only if you serve the UI from a different host than
  * the API.
  */
-const ALLOWED_ORIGINS = ["http://localhost:3000"];
+const ALLOWED_ORIGINS = [
+  "http://localhost:3000",
+  // The Pages project this fork deploys the UI to. It is a different host
+  // from the worker, so the browser preflights every call and needs this.
+  // Only the production hostname is listed: Pages gives each preview
+  // deployment its own subdomain, and matching those would mean accepting a
+  // pattern rather than an exact origin.
+  "https://rehoboam-lens.pages.dev",
+];
 
 // POST is here for `/api/chat`, which takes a JSON body; the other routes are
 // read-only. `Content-Type` has to be allowed with it, because a JSON body
