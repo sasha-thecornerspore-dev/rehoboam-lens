@@ -56,6 +56,20 @@ describe("security middleware", () => {
       );
     });
 
+    it("sets CORS headers for the custom UI domain", async () => {
+      // The UI is served from rehoboam.thecornerspore.dev and the API from
+      // api.thecornerspore.dev -- a different host, so this entry is what lets
+      // the deployed site read the API cross-origin.
+      const res = await createApp().request("/api/test", {
+        headers: { Origin: "https://rehoboam.thecornerspore.dev" },
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBe(
+        "https://rehoboam.thecornerspore.dev"
+      );
+    });
+
     it("does not set CORS headers for disallowed origin", async () => {
       const res = await createApp().request("/api/test", {
         headers: { Origin: "https://evil.example.com" },
