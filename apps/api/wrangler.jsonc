@@ -12,12 +12,17 @@
   },
   "compatibility_flags": ["nodejs_compat"],
   /**
-   * Served on workers.dev, not a custom domain. Upstream bound this worker to
-   * rehoboam.valuecodes.fi on its own zone, which this fork does not have, so
-   * there is nothing to point a route at. Add a `routes` pattern with
-   * `zone_name` here to move it onto a domain you control.
+   * Served on a custom domain in this account's `thecornerspore.dev` zone.
+   * `custom_domain: true` makes Wrangler create the DNS record and the route
+   * on deploy, so the UI's API calls go to api.thecornerspore.dev instead of
+   * the account's workers.dev subdomain (whose hostname leaked an account
+   * identifier). `workers_dev` is off so that subdomain is retired; set it
+   * back to true if you also need the worker reachable there. The deploy
+   * token must be allowed to edit DNS on this zone for the route to be
+   * created.
    */
-  "workers_dev": true,
+  "workers_dev": false,
+  "routes": [{ "pattern": "api.thecornerspore.dev", "custom_domain": true }],
   /**
    * Workers AI binding, used only by POST /api/chat.
    * https://developers.cloudflare.com/workers-ai/configuration/bindings/

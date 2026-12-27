@@ -21,6 +21,10 @@ const ALLOWED_ORIGINS = [
   // deployment its own subdomain, and matching those would mean accepting a
   // pattern rather than an exact origin.
   "https://rehoboam-lens.pages.dev",
+  // The custom domain the UI is served from -- a Pages custom domain on this
+  // account's thecornerspore.dev zone. The worker answers on
+  // api.thecornerspore.dev, a different host, so this call is preflighted too.
+  "https://rehoboam.thecornerspore.dev",
 ];
 
 // POST is here for `/api/chat`, which takes a JSON body; the other routes are
