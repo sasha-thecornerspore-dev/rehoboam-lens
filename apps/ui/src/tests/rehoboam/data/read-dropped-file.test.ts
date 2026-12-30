@@ -103,13 +103,15 @@ describe("readDroppedFiles", () => {
   });
 
   it("stops a small archive that expands enormously", async () => {
-    const bomb = buildZip({ "a.csv": "0".repeat(65 * 1024 * 1024) });
+    const limit = 100_000;
+    const bomb = buildZip({ "a.csv": "0".repeat(limit + 1) });
 
-    expect(bomb.byteLength).toBeLessThan(1024 * 1024);
+    expect(bomb.byteLength).toBeLessThan(limit / 100);
 
-    const { loaded, blocked } = await readDroppedFiles([
-      file("bomb.zip", bomb),
-    ]);
+    const { loaded, blocked } = await readDroppedFiles(
+      [file("bomb.zip", bomb)],
+      limit
+    );
 
     expect(loaded).toStrictEqual([]);
     expect(blocked[0].advisories[0].detail).toContain("expands to more");

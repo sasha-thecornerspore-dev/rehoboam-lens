@@ -135,7 +135,10 @@ const readBytes = async (
     : mergeOutcomes(outcomes);
 };
 
-const readDroppedFile = async (file: File): Promise<ReadOutcome> => {
+const readDroppedFile = async (
+  file: File,
+  maxInflatedBytes: number
+): Promise<ReadOutcome> => {
   if (file.size > MAX_BYTES) {
     return blockedOutcome(
       file.name,
@@ -148,7 +151,7 @@ const readDroppedFile = async (file: File): Promise<ReadOutcome> => {
     return await readBytes(
       file.name,
       new Uint8Array(await file.arrayBuffer()),
-      { remaining: MAX_INFLATED_BYTES },
+      { remaining: maxInflatedBytes },
       false
     );
   } catch (error) {
@@ -160,8 +163,15 @@ const readDroppedFile = async (file: File): Promise<ReadOutcome> => {
   }
 };
 
-const readDroppedFiles = async (files: readonly File[]): Promise<ReadOutcome> =>
-  mergeOutcomes(await Promise.all(files.map(readDroppedFile)));
+const readDroppedFiles = async (
+  files: readonly File[],
+  maxInflatedBytes = MAX_INFLATED_BYTES
+): Promise<ReadOutcome> =>
+  mergeOutcomes(
+    await Promise.all(
+      files.map((file) => readDroppedFile(file, maxInflatedBytes))
+    )
+  );
 
 export { readDroppedFiles, readText };
 export type { BlockedFile, LoadedFile, ReadOutcome };
