@@ -59,7 +59,15 @@ dropdown you can override.
   and could drive a map. Unused columns are reported the same way.
 
 **Source links.** A column of web addresses becomes the event's link. Pin an
-event to get an **Open source** button for it.
+event to get an **Open source** link to it.
+
+**Explore.** Search and filter by severity, category or date; the ring, the
+callout and the console all follow the filter. Picking a result pins it, and a
+pinned event shows its full details in the middle of the ring. The filtered
+events save as CSV and the ring as a PNG.
+
+**Live refresh.** The news reloads every ten minutes while the tab is visible,
+and leaves the ring alone when nothing changed.
 
 Binary formats are identified by signature (`PK`, `%PDF`), not by extension, so
 a mislabelled file is still named correctly.

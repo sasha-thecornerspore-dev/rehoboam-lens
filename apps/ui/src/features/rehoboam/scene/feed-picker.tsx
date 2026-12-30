@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 
 import { apiUrl } from "~/shared/utils/api-base";
 
@@ -11,6 +12,8 @@ type FeedOption = Readonly<{
 }>;
 
 type FeedPickerProps = Readonly<{
+  // Further controls for the same row.
+  children: ReactNode;
   dataDrop: DataDrop;
 }>;
 
@@ -30,7 +33,7 @@ const isFeedOption = (value: unknown): value is FeedOption => {
 
 // Only the file button is left when /api/feeds is absent, so a deployment whose
 // worker has no feed route has no feed list rather than a broken control.
-const FeedPicker = ({ dataDrop }: FeedPickerProps) => {
+const FeedPicker = ({ children, dataDrop }: FeedPickerProps) => {
   const [options, setOptions] = useState<readonly FeedOption[]>([]);
   const [selected, setSelected] = useState<readonly string[]>([]);
 
@@ -73,6 +76,7 @@ const FeedPicker = ({ dataDrop }: FeedPickerProps) => {
   return (
     <div className="rehoboam-scene__feed-picker">
       <FilePicker dataDrop={dataDrop} />
+      {children}
       {options.length === 0 ? null : (
         <span className="rehoboam-scene__feed-label">Live feeds</span>
       )}
