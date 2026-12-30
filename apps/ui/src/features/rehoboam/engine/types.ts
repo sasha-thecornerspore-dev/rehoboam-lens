@@ -19,6 +19,7 @@ type WorldEvent = Readonly<{
   category: WorldEventCategory;
   summary?: string;
   location?: WorldEventLocation;
+  url?: string;
   createdAtMs?: number;
   updatedAtMs?: number;
 }>;

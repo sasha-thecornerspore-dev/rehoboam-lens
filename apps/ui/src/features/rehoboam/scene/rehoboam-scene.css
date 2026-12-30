@@ -260,7 +260,8 @@
 
 .rehoboam-scene__debug-label {
   position: absolute;
-  inset: auto clamp(12px, 2.2vw, 20px) clamp(12px, 2.2vw, 20px) auto;
+  /* Clears the console button in the same corner. */
+  inset: auto clamp(12px, 2.2vw, 20px) 58px auto;
   margin: 0;
   color: var(--hud-soft);
   text-align: right;
@@ -520,7 +521,9 @@
   font-size: 11px;
   left: 18px;
   letter-spacing: 0.04em;
+  max-height: calc(100% - 270px);
   max-width: 260px;
+  overflow-y: auto;
   padding: 10px 12px;
   position: absolute;
   text-transform: uppercase;
@@ -535,6 +538,7 @@
 }
 
 .rehoboam-scene__data-panel-title {
+  font: inherit;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -630,9 +634,14 @@
   flex-wrap: wrap;
   gap: 0.4rem;
   align-items: center;
-  justify-content: center;
-  margin: 0.5rem auto 0;
-  max-width: 44rem;
+  justify-content: flex-end;
+  /* The canvas fills the instrument, so in normal flow this would sit below it
+     and be clipped. It stacks above the console button instead. */
+  bottom: 84px;
+  max-width: 230px;
+  position: absolute;
+  right: clamp(0.5rem, 2vw, 1.5rem);
+  z-index: 4;
 }
 
 .rehoboam-scene__feed-label {
@@ -667,4 +676,46 @@
 .rehoboam-scene__feed-option:hover,
 .rehoboam-scene__feed-load:hover:not(:disabled) {
   opacity: 1;
+}
+
+.rehoboam-scene__source-link {
+  background: rgba(238, 238, 236, 0.92);
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  bottom: 18px;
+  color: inherit;
+  font-size: 12px;
+  left: 50%;
+  max-width: calc(100% - 36px);
+  overflow: hidden;
+  padding: 6px 12px;
+  position: absolute;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 6;
+}
+
+/* Inside the panel the message joins the flow instead of covering it. */
+.rehoboam-scene__data-panel .rehoboam-scene__data-error {
+  margin: 6px 0 0;
+  padding: 0;
+  position: static;
+}
+
+@media (max-width: 700px) {
+  .rehoboam-scene__feed-picker {
+    justify-content: center;
+    left: 12px;
+    max-width: none;
+    right: 12px;
+  }
+
+  .rehoboam-scene__data-panel {
+    max-height: 40%;
+  }
+
+  /* Sits just above the panel, which takes the bottom of a small screen. */
+  .rehoboam-scene__source-link {
+    bottom: calc(40% + 50px);
+  }
 }

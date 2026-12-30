@@ -107,3 +107,85 @@ test.describe("UI smoke tests", () => {
     await expect(page.locator(".rehoboam-scene__instrument")).toBeVisible();
   });
 });
+
+test.describe("loading files", () => {
+  for (const [name, viewport] of [
+    ["desktop", { width: 1365, height: 768 }],
+    ["phone", { width: 390, height: 844 }],
+  ] as const) {
+    test(`file and feed controls are on screen on ${name}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await interceptEventsApi(page);
+      await interceptFeedApi(page);
+      await page.goto("/");
+
+      // A trial click fails when the control is clipped or covered.
+      await page
+        .getByRole("button", { name: "Choose files" })
+        .click({ trial: true });
+      await page
+        .getByRole("button", { name: "Load", exact: true })
+        .click({ trial: true });
+    });
+  }
+
+  test("chosen files share the ring and a pinned event links out", async ({
+    page,
+  }) => {
+    await interceptEventsApi(page);
+    await interceptFeedApi(page);
+    await page.goto("/?callout-debug=1");
+    await page.getByLabel("Data files").setInputFiles([
+      {
+        name: "one.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          "when,title,link\n2026-12-01,Alpha,https://example.com/a\n"
+        ),
+      },
+      {
+        name: "two.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          "when,title,link\n2026-12-02,Beta,https://example.com/b\n"
+        ),
+      },
+    ]);
+
+    await expect(page.getByLabel("File", { exact: true })).toBeVisible();
+    await expect(
+      page.getByLabel("File", { exact: true }).locator("option")
+    ).toHaveText(["one.csv", "two.csv"]);
+
+    // Sweeping the ring pins the nearest marker.
+    const box = await page.locator(".rehoboam-scene__instrument").boundingBox();
+
+    if (box === null) {
+      throw new Error("instrument has no size");
+    }
+
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.3, {
+      steps: 5,
+    });
+    await page.mouse.up();
+
+    const link = page.getByRole("link", { name: "Open source: example.com" });
+
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+
+    // The click has to land: a press on the link must not unpin the event.
+    await page
+      .context()
+      .route("https://example.com/**", (route) =>
+        route.fulfill({ body: "ok" })
+      );
+    const popup = page.waitForEvent("popup");
+    await link.click();
+    await popup;
+    await expect(link).toBeVisible();
+  });
+});

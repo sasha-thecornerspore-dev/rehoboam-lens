@@ -1,90 +1,95 @@
 import type { RefObject } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type {
-  AdaptedDataset,
-  FieldMapping,
-} from "~/features/rehoboam/data/adapt/adapt-dropped-data";
+import { remapDataset } from "~/features/rehoboam/data/adapt/adapt-dropped-data";
+import type { FieldMapping } from "~/features/rehoboam/data/adapt/infer-mapping";
 import {
-  adaptDropped,
-  reapplyMapping,
-} from "~/features/rehoboam/data/adapt/adapt-dropped-data";
-import type { Advisory } from "~/features/rehoboam/data/adapt/inspect-dropped";
+  readDroppedFiles,
+  readText,
+} from "~/features/rehoboam/data/adapt/read-dropped-file";
+import type {
+  BlockedFile,
+  LoadedFile,
+  ReadOutcome,
+} from "~/features/rehoboam/data/adapt/read-dropped-file";
+import type { WorldEvent } from "~/features/rehoboam/engine/types";
 import { apiUrl } from "~/shared/utils/api-base";
 
-type DroppedData = Readonly<{
-  fileName: string;
-  dataset: AdaptedDataset;
-}>;
-
 type DataDrop = Readonly<{
-  dropped: DroppedData | null;
+  files: readonly LoadedFile[];
+  // Files that could not be rendered, so the panel can say what each was and
+  // what would be needed to support it.
+  blocked: readonly BlockedFile[];
+  // Every loaded file on one ring, or null when nothing is loaded.
+  events: readonly WorldEvent[] | null;
   isDragActive: boolean;
   error: string | null;
-  // Populated when a file could not be rendered at all, so the panel can say
-  // what it was and what would be needed to support it.
-  blocked: Readonly<{
-    fileName: string;
-    advisories: readonly Advisory[];
-  }> | null;
   isLoading: boolean;
-  setMapping: (mapping: FieldMapping) => void;
+  setMapping: (fileIndex: number, mapping: FieldMapping) => void;
+  loadFiles: (files: readonly File[]) => void;
   loadFeed: (slugs: readonly string[]) => void;
   clear: () => void;
 }>;
 
-const MAX_BYTES = 8 * 1024 * 1024;
 const FEED_ENDPOINT = apiUrl("/api/feed");
+const NOTHING_LOADED: ReadOutcome = { loaded: [], blocked: [] };
+
+/** Ids are only unique within a file, so each gets its file's index. */
+const mergeEvents = (files: readonly LoadedFile[]): readonly WorldEvent[] =>
+  files.flatMap(({ dataset }, fileIndex) =>
+    dataset.events.map((event) => ({
+      ...event,
+      id: `${fileIndex}-${event.id}`,
+    }))
+  );
 
 const useDataDrop = (
   instrumentRef: RefObject<HTMLElement | null>
 ): DataDrop => {
-  const [dropped, setDropped] = useState<DroppedData | null>(null);
+  const [outcome, setOutcome] = useState<ReadOutcome>(NOTHING_LOADED);
   const [isDragActive, setIsDragActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [blocked, setBlocked] = useState<DataDrop["blocked"]>(null);
   const [isLoading, setIsLoading] = useState(false);
-  // Kept so a re-map can rebuild events without asking for the file again.
-  const rawTextRef = useRef<string>("");
+  // Reads are asynchronous, so a slow one must not overwrite a newer one.
+  const latestReadRef = useRef(0);
 
-  const ingest = useCallback((fileName: string, text: string) => {
-    const result = adaptDropped(fileName, text);
+  const run = useCallback(
+    (read: () => Promise<ReadOutcome>, failureMessage: string) => {
+      latestReadRef.current += 1;
+      const readId = latestReadRef.current;
+      const isCurrent = () => latestReadRef.current === readId;
 
-    if (result.status === "blocked") {
-      rawTextRef.current = "";
+      setIsLoading(true);
       setError(null);
-      setDropped(null);
-      setBlocked({ fileName, advisories: result.advisories });
 
-      return;
-    }
+      void read()
+        .then((result) => {
+          if (isCurrent()) {
+            setOutcome(result);
+          }
+        })
+        .catch(() => {
+          if (isCurrent()) {
+            setError(failureMessage);
+          }
+        })
+        .finally(() => {
+          if (isCurrent()) {
+            setIsLoading(false);
+          }
+        });
+    },
+    []
+  );
 
-    rawTextRef.current = text;
-    setError(null);
-    setBlocked(null);
-    setDropped({ fileName, dataset: result.dataset });
-  }, []);
-
-  const setMapping = useCallback((mapping: FieldMapping) => {
-    setDropped((current) => {
-      if (current === null) {
-        return current;
+  const loadFiles = useCallback(
+    (files: readonly File[]) => {
+      if (files.length > 0) {
+        run(() => readDroppedFiles(files), "Could not read the dropped files");
       }
-
-      return {
-        ...current,
-        dataset: {
-          ...current.dataset,
-          mapping,
-          events: reapplyMapping(
-            rawTextRef.current,
-            current.dataset.format,
-            mapping
-          ),
-        },
-      };
-    });
-  }, []);
+    },
+    [run]
+  );
 
   const loadFeed = useCallback(
     (slugs: readonly string[]) => {
@@ -96,35 +101,42 @@ const useDataDrop = (
 
       const query = new URLSearchParams({ slug: slugs.join(",") });
 
-      setIsLoading(true);
+      run(async () => {
+        const response = await fetch(`${FEED_ENDPOINT}?${query.toString()}`);
 
-      void fetch(`${FEED_ENDPOINT}?${query.toString()}`)
-        .then((response) => {
-          if (!response.ok) {
-            throw new Error(`feed request failed: ${response.status}`);
-          }
+        if (!response.ok) {
+          throw new Error(`feed request failed: ${response.status}`);
+        }
 
-          return response.text();
-        })
-        .then((text) => {
-          ingest("news feed", text);
-        })
-        .catch(() => {
-          setError("Could not load the selected feeds");
-        })
-        .finally(() => {
-          setIsLoading(false);
-        });
+        return readText("news feed", await response.text());
+      }, "Could not load the selected feeds");
     },
-    [ingest]
+    [run]
   );
 
-  const clear = useCallback(() => {
-    rawTextRef.current = "";
-    setDropped(null);
-    setError(null);
-    setBlocked(null);
+  const setMapping = useCallback((fileIndex: number, mapping: FieldMapping) => {
+    setOutcome((current) => ({
+      ...current,
+      loaded: current.loaded.map((file, index) =>
+        index === fileIndex
+          ? { ...file, dataset: remapDataset(file.dataset, mapping) }
+          : file
+      ),
+    }));
   }, []);
+
+  const clear = useCallback(() => {
+    latestReadRef.current += 1;
+    setIsLoading(false);
+    setError(null);
+    setOutcome(NOTHING_LOADED);
+  }, []);
+
+  const { loaded } = outcome;
+  const events = useMemo(
+    () => (loaded.length === 0 ? null : mergeEvents(loaded)),
+    [loaded]
+  );
 
   useEffect(() => {
     const element = instrumentRef.current;
@@ -168,23 +180,8 @@ const useDataDrop = (
         return;
       }
 
-      const file = transfer.files.item(0);
-
-      if (file !== null) {
-        if (file.size > MAX_BYTES) {
-          setError(`${file.name} is larger than 8 MB`);
-
-          return;
-        }
-
-        void file
-          .text()
-          .then((text) => {
-            ingest(file.name, text);
-          })
-          .catch(() => {
-            setError(`Could not read ${file.name}`);
-          });
+      if (transfer.files.length > 0) {
+        loadFiles([...transfer.files]);
 
         return;
       }
@@ -192,7 +189,10 @@ const useDataDrop = (
       const text = transfer.getData("text/plain");
 
       if (text.trim().length > 0) {
-        ingest("pasted data", text);
+        run(
+          () => Promise.resolve(readText("pasted data", text)),
+          "Could not read the dropped text"
+        );
       }
     };
 
@@ -207,15 +207,17 @@ const useDataDrop = (
       element.removeEventListener("dragleave", handleDragLeave);
       element.removeEventListener("drop", handleDrop);
     };
-  }, [ingest, instrumentRef]);
+  }, [instrumentRef, loadFiles, run]);
 
   return {
-    blocked,
-    dropped,
+    files: loaded,
+    blocked: outcome.blocked,
+    events,
     isDragActive,
     error,
     isLoading,
     setMapping,
+    loadFiles,
     loadFeed,
     clear,
   };

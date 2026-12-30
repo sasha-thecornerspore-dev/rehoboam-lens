@@ -5,41 +5,59 @@ type Row = Readonly<Record<string, unknown>>;
 
 const DELIMITERS = [",", "\t", ";", "|"] as const;
 
-const splitCsvLine = (line: string, delimiter: string): string[] => {
-  const cells: string[] = [];
+/**
+ * Splits the whole text rather than line by line, because a quoted cell may
+ * contain line breaks. A quote only opens a quoted cell at the cell's start, so
+ * a stray one inside text (5" pipe) stays literal.
+ */
+const splitDelimited = (text: string, delimiter: string): string[][] => {
+  const records: string[][] = [];
+  let cells: string[] = [];
   let current = "";
   let inQuotes = false;
   let index = 0;
 
-  while (index < line.length) {
-    const char = line[index];
+  const endRecord = () => {
+    cells.push(current.trim());
+    current = "";
 
-    if (char === '"') {
-      if (inQuotes && line[index + 1] === '"') {
+    if (cells.some((cell) => cell.length > 0)) {
+      records.push(cells);
+    }
+
+    cells = [];
+  };
+
+  while (index < text.length) {
+    const char = text[index];
+
+    if (inQuotes) {
+      if (char !== '"') {
+        current += char;
+      } else if (text[index + 1] === '"') {
         current += '"';
-        index += 2;
-        continue;
+        index += 1;
+      } else {
+        inQuotes = false;
       }
-
-      inQuotes = !inQuotes;
-      index += 1;
-      continue;
-    }
-
-    if (char === delimiter && !inQuotes) {
-      cells.push(current);
+    } else if (char === '"' && current.trim() === "") {
       current = "";
-      index += 1;
-      continue;
+      inQuotes = true;
+    } else if (char === delimiter) {
+      cells.push(current.trim());
+      current = "";
+    } else if (char === "\n") {
+      endRecord();
+    } else {
+      current += char;
     }
 
-    current += char;
     index += 1;
   }
 
-  cells.push(current);
+  endRecord();
 
-  return cells.map((cell) => cell.trim());
+  return records;
 };
 
 const pickDelimiter = (header: string): string => {
@@ -59,18 +77,15 @@ const pickDelimiter = (header: string): string => {
 };
 
 const parseDelimited = (text: string): Row[] => {
-  const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
+  const firstLine = text.trimStart().split(/\r?\n/, 1)[0] ?? "";
+  const records = splitDelimited(text, pickDelimiter(firstLine));
+  const columns = records.at(0);
 
-  if (lines.length < 2) {
+  if (columns === undefined) {
     return [];
   }
 
-  const header = lines[0] ?? "";
-  const delimiter = pickDelimiter(header);
-  const columns = splitCsvLine(header, delimiter);
-
-  return lines.slice(1).map((line) => {
-    const cells = splitCsvLine(line, delimiter);
+  return records.slice(1).map((cells) => {
     const row: Record<string, unknown> = {};
 
     columns.forEach((column, index) => {

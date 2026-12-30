@@ -1,3 +1,5 @@
+import type { FieldMapping } from "./infer-mapping";
+
 type Row = Readonly<Record<string, unknown>>;
 
 type DroppedFormat =
@@ -7,9 +9,9 @@ type DroppedFormat =
   | "xml"
   | "markdown-table"
   | "log"
+  | "spreadsheet"
   | "spreadsheet-binary"
   | "pdf"
-  | "archive"
   | "unknown";
 
 type Advisory = Readonly<{
@@ -20,24 +22,30 @@ type Advisory = Readonly<{
   detail: string;
 }>;
 
-const LATITUDE_NAME = /^(lat|latitude|y)$/i;
-const LONGITUDE_NAME = /^(lon|lng|long|longitude|x)$/i;
-const URL_VALUE = /^https?:\/\//i;
+const LATITUDE_NAME = /^(lat|latitude)$/i;
+const LONGITUDE_NAME = /^(lon|lng|long|longitude)$/i;
+
+type CoordinateColumns = Readonly<{ latitude: string; longitude: string }>;
+
+const findCoordinateColumns = (
+  columns: readonly string[]
+): CoordinateColumns | null => {
+  const latitude = columns.find((column) => LATITUDE_NAME.test(column));
+  const longitude = columns.find((column) => LONGITUDE_NAME.test(column));
+
+  return latitude === undefined || longitude === undefined
+    ? null
+    : { latitude, longitude };
+};
 
 const detectFormat = (fileName: string, text: string): DroppedFormat => {
   const head = text.slice(0, 2048);
   const trimmed = head.trimStart();
   const extension = fileName.toLowerCase().split(".").pop() ?? "";
 
-  // Binary formats arrive as mojibake once read as text; sniff the signature.
+  // Zips never get here: read-dropped-file opens those as bytes.
   if (head.startsWith("%PDF") || extension === "pdf") {
     return "pdf";
-  }
-
-  if (head.startsWith("PK")) {
-    return extension === "xlsx" || extension === "xlsm" || extension === "ods"
-      ? "spreadsheet-binary"
-      : "archive";
   }
 
   if (extension === "xls") {
@@ -202,12 +210,12 @@ const parseLogLines = (text: string): Row[] => {
 
 // --- advisories -----------------------------------------------------------
 
-const BLOCKED_ADVICE: Readonly<Partial<Record<DroppedFormat, Advisory>>> = {
+const BLOCKED_ADVICE = {
   "spreadsheet-binary": {
     kind: "blocked",
-    title: "Excel workbooks are not readable yet",
+    title: "Old .xls workbooks are not readable",
     detail:
-      "The file is a zipped XML workbook, which needs a parser this build does not ship. Save the sheet as CSV and drop that, or add a SheetJS dependency and route it through the same adapter.",
+      "This is the pre-2007 Excel format. Open it and save it as .xlsx or CSV, then drop that.",
   },
   pdf: {
     kind: "blocked",
@@ -217,9 +225,9 @@ const BLOCKED_ADVICE: Readonly<Partial<Record<DroppedFormat, Advisory>>> = {
   },
   archive: {
     kind: "blocked",
-    title: "Archives are not readable yet",
+    title: "Nothing to plot in this kind of file",
     detail:
-      "Unzip it and drop the file inside. Reading archives in the browser would need an unzip library and a rule for choosing which entry to render.",
+      "Word, PowerPoint and OpenDocument files, and archives inside archives, are not opened. Export the table inside to .xlsx or CSV and drop that.",
   },
   unknown: {
     kind: "blocked",
@@ -227,47 +235,28 @@ const BLOCKED_ADVICE: Readonly<Partial<Record<DroppedFormat, Advisory>>> = {
     detail:
       "Nothing in it looked like JSON, NDJSON, XML, a delimited table, a markdown table or timestamped log lines. If it has a repeating structure, say what it is and it can be taught.",
   },
-};
+} as const satisfies Readonly<Record<string, Advisory>>;
 
 const buildAdvisories = (
   format: DroppedFormat,
-  rows: readonly Row[],
-  usedColumns: readonly (string | null)[],
+  mapping: FieldMapping,
   allColumns: readonly string[]
 ): readonly Advisory[] => {
   const advisories: Advisory[] = [];
-  const used = new Set(
-    usedColumns.filter((name): name is string => name !== null)
-  );
+  const coordinates = findCoordinateColumns(allColumns);
+  const used = new Set<string | null>([
+    ...Object.values(mapping),
+    coordinates?.latitude ?? null,
+    coordinates?.longitude ?? null,
+  ]);
   const unused = allColumns.filter((column) => !used.has(column));
-  const sample = rows.slice(0, 200);
 
-  const hasLatitude = allColumns.some((column) => LATITUDE_NAME.test(column));
-  const hasLongitude = allColumns.some((column) => LONGITUDE_NAME.test(column));
-
-  if (hasLatitude && hasLongitude) {
+  if (coordinates !== null) {
     advisories.push({
       kind: "offer",
       title: "Coordinates detected",
       detail:
-        "This data carries latitude and longitude. WorldEvent already has optional lat/long on location, so these could drive a real geographic placement instead of an evenly spread ring.",
-    });
-  }
-
-  const urlColumn = allColumns.find((column) =>
-    sample.some((row) => {
-      const value = row[column];
-
-      return typeof value === "string" && URL_VALUE.test(value);
-    })
-  );
-
-  if (urlColumn !== undefined) {
-    advisories.push({
-      kind: "offer",
-      title: `"${urlColumn}" holds links`,
-      detail:
-        "Each marker could open its source when clicked. Click currently pins the marker instead.",
+        "Latitude and longitude label each event that has no place name. A map view could plot them.",
     });
   }
 
@@ -297,8 +286,9 @@ export {
   BLOCKED_ADVICE,
   buildAdvisories,
   detectFormat,
+  findCoordinateColumns,
   parseLogLines,
   parseMarkdownTable,
   parseXml,
 };
-export type { Advisory, DroppedFormat };
+export type { Advisory, CoordinateColumns, DroppedFormat };

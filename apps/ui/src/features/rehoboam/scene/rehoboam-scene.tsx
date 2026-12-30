@@ -55,6 +55,7 @@ import { FeedPicker } from "./feed-picker";
 import { readOverlayDebugState } from "./overlay-debug-state";
 import type { SceneQualityTier } from "./quality";
 import { resolveSceneQualityProfile } from "./quality";
+import { SourceLink } from "./source-link";
 import { useDataDrop } from "./use-data-drop";
 import { usePointerInteraction } from "./use-pointer-interaction";
 import { useSeverityIntensityTransition } from "./use-severity-intensity-transition";
@@ -129,7 +130,7 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
   const dataDrop = useDataDrop(instrumentRef);
   // A dropped dataset takes over the instrument entirely; clearing it
   // falls straight back to the live feed.
-  const activeEvents = dataDrop.dropped?.dataset.events ?? events;
+  const activeEvents = dataDrop.events ?? events;
   const eventAngles = useMemo(
     () =>
       computeAngles(activeEvents, {
@@ -434,10 +435,11 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
         </p>
         <FeedPicker dataDrop={dataDrop} />
         <DroppedDataPanel dataDrop={dataDrop} />
+        <SourceLink
+          event={activeEventAngle?.event}
+          isPinned={pointerInteraction.selectedEventId !== null}
+        />
         <ConsolePanel events={activeEvents} />
-        {dataDrop.error === null ? null : (
-          <p className="rehoboam-scene__data-error">{dataDrop.error}</p>
-        )}
         <div
           aria-atomic="true"
           aria-live="polite"
