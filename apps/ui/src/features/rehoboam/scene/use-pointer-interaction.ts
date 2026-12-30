@@ -44,6 +44,13 @@ type PointerInteraction = Readonly<{
   clearSelection: () => void;
 }>;
 
+// Panels and buttons sit on top of the ring. A press on one belongs to it: read
+// as a click on empty ring, it would unpin the event the control acts on.
+const isOnControl = (nativeEvent: PointerEvent): boolean =>
+  nativeEvent.target instanceof Element &&
+  nativeEvent.target.closest("a, aside, button, input, select, textarea") !==
+    null;
+
 const getCenter = (instrumentSize: InstrumentSize): CartesianCoordinate => ({
   x: instrumentSize.width / 2,
   y: instrumentSize.height / 2,
@@ -191,6 +198,10 @@ const usePointerInteraction = ({
     };
 
     const handlePointerDown = (nativeEvent: PointerEvent) => {
+      if (isOnControl(nativeEvent)) {
+        return;
+      }
+
       pressOriginRef.current = toLocalPosition(
         nativeEvent.clientX,
         nativeEvent.clientY
@@ -200,6 +211,11 @@ const usePointerInteraction = ({
     };
 
     const handlePointerUp = (nativeEvent: PointerEvent) => {
+      // A release over a panel still ends a press that began on the ring.
+      if (pressOriginRef.current === null) {
+        return;
+      }
+
       const wasDrag = didDragRef.current;
       const position = toLocalPosition(
         nativeEvent.clientX,

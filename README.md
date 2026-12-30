@@ -26,16 +26,19 @@ angle_, so the gesture reads as moving through time rather than hunting for dots
 Priority is `selected ?? hovered ?? auto`; the idle cycle keeps running
 underneath and simply stops being shown.
 
-**The data adapter.** Drop a file onto the instrument:
+**The data adapter.** Drop files onto the instrument, or use **Choose files**.
+Several at once share one ring, each with its own column mapping:
 
-| Format          | Notes                                                               |
-| --------------- | ------------------------------------------------------------------- |
-| JSON            | array, or an array nested up to 4 levels deep                       |
-| NDJSON          | one object per line                                                 |
-| CSV / TSV       | delimiter sniffed from `,` `\t` `;` `\|`, quoted fields supported   |
-| XML             | finds the repeating element; children and attributes become columns |
-| Markdown tables | pipe tables                                                         |
-| Log files       | splits timestamp, level and message per line                        |
+| Format          | Notes                                                                |
+| --------------- | -------------------------------------------------------------------- |
+| JSON            | array, or an array nested up to 4 levels deep                        |
+| NDJSON          | one object per line                                                  |
+| CSV / TSV       | delimiter sniffed from `,` `\t` `;` `\|`, quoted fields supported    |
+| XML             | finds the repeating element; children and attributes become columns  |
+| Markdown tables | pipe tables                                                          |
+| Log files       | splits timestamp, level and message per line                         |
+| Excel `.xlsx`   | each sheet with rows loads as its own table; date cells become dates |
+| Zip             | opens the first 20 files inside                                      |
 
 Every column is profiled — fill ratio, distinct count, date-parse ratio, numeric
 ratio, severity-vocabulary ratio, average length — and scored for each role.
@@ -49,13 +52,14 @@ dropdown you can override.
 **Advisories.** Instead of failing silently, it reports:
 
 - `CANNOT` — why a file could not be read and what would be needed. Drop an
-  `.xlsx` and it explains that the file is a zipped XML workbook needing a
-  parser this build does not ship, and suggests exporting to CSV or adding
-  SheetJS.
+  old `.xls` and it explains that the format predates `.xlsx`, and suggests
+  saving it again.
 - `COULD` — capability it noticed but is not using. A CSV carrying `lat`/`lon`
-  produces _"Coordinates detected"_, pointing out that `WorldEvent.location`
-  already has optional lat/long fields. Unused columns and URL columns are
-  reported the same way.
+  produces _"Coordinates detected"_: they label events that have no place name,
+  and could drive a map. Unused columns are reported the same way.
+
+**Source links.** A column of web addresses becomes the event's link. Pin an
+event to get an **Open source** button for it.
 
 Binary formats are identified by signature (`PK`, `%PDF`), not by extension, so
 a mislabelled file is still named correctly.
@@ -82,10 +86,10 @@ pnpm 12. The intro runs about 8 seconds before interaction arms.
 
 ## Known gaps
 
-- `pnpm build` is unverified. Dev works.
 - The launcher is untested — written on Linux, runs on Windows. It assumes
   portable Node at `D:\tools\node-v26.12.1-win-x64` and falls back to system
   Node, printing the version it found.
 - The callout overlaps the nav when the active marker sits near the top of the
   ring. Pre-existing.
-- `.xlsx`, `.pdf` and archives are detected and explained, not parsed.
+- PDFs and pre-2007 `.xls` workbooks are detected and explained, not parsed.
+- Files are capped at 8 MB each, and 64 MB once a zip or workbook is expanded.

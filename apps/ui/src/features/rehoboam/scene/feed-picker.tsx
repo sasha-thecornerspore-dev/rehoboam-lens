@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { apiUrl } from "~/shared/utils/api-base";
 
+import { FilePicker } from "./file-picker";
 import type { DataDrop } from "./use-data-drop";
 
 type FeedOption = Readonly<{
@@ -27,8 +28,8 @@ const isFeedOption = (value: unknown): value is FeedOption => {
   );
 };
 
-// Renders nothing when /api/feeds is absent, so a deployment whose worker has
-// no feed route simply has no picker rather than a broken control.
+// Only the file button is left when /api/feeds is absent, so a deployment whose
+// worker has no feed route has no feed list rather than a broken control.
 const FeedPicker = ({ dataDrop }: FeedPickerProps) => {
   const [options, setOptions] = useState<readonly FeedOption[]>([]);
   const [selected, setSelected] = useState<readonly string[]>([]);
@@ -69,13 +70,12 @@ const FeedPicker = ({ dataDrop }: FeedPickerProps) => {
     dataDrop.loadFeed(selected);
   }, [dataDrop, selected]);
 
-  if (options.length === 0) {
-    return null;
-  }
-
   return (
     <div className="rehoboam-scene__feed-picker">
-      <span className="rehoboam-scene__feed-label">Live feeds</span>
+      <FilePicker dataDrop={dataDrop} />
+      {options.length === 0 ? null : (
+        <span className="rehoboam-scene__feed-label">Live feeds</span>
+      )}
       {options.map((option) => (
         <button
           aria-pressed={selected.includes(option.slug)}
@@ -89,15 +89,17 @@ const FeedPicker = ({ dataDrop }: FeedPickerProps) => {
           {option.label}
         </button>
       ))}
-      <button
-        className="rehoboam-scene__feed-load"
-        disabled={dataDrop.isLoading || selected.length === 0}
-        onClick={load}
-        type="button"
-      >
-        {dataDrop.isLoading ? "Loading..." : "Load"}
-      </button>
-      {dataDrop.dropped === null ? null : (
+      {options.length === 0 ? null : (
+        <button
+          className="rehoboam-scene__feed-load"
+          disabled={dataDrop.isLoading || selected.length === 0}
+          onClick={load}
+          type="button"
+        >
+          {dataDrop.isLoading ? "Loading..." : "Load"}
+        </button>
+      )}
+      {dataDrop.events === null ? null : (
         <button
           className="rehoboam-scene__feed-option"
           onClick={dataDrop.clear}

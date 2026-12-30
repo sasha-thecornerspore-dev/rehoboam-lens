@@ -1,13 +1,18 @@
-import type {
-  AdaptedDataset,
-  FieldMapping,
-} from "~/features/rehoboam/data/adapt/adapt-dropped-data";
+import { useState } from "react";
+
+import type { FieldMapping } from "~/features/rehoboam/data/adapt/infer-mapping";
 import type { Advisory } from "~/features/rehoboam/data/adapt/inspect-dropped";
+import type { LoadedFile } from "~/features/rehoboam/data/adapt/read-dropped-file";
 
 import type { DataDrop } from "./use-data-drop";
 
 type DroppedDataPanelProps = Readonly<{
   dataDrop: DataDrop;
+}>;
+
+type FileDetailsProps = Readonly<{
+  file: LoadedFile;
+  onMappingChange: (mapping: FieldMapping) => void;
 }>;
 
 const FIELD_LABELS: readonly (readonly [keyof FieldMapping, string])[] = [
@@ -17,6 +22,7 @@ const FIELD_LABELS: readonly (readonly [keyof FieldMapping, string])[] = [
   ["categoryField", "Category"],
   ["locationField", "Location"],
   ["summaryField", "Summary"],
+  ["linkField", "Link"],
 ];
 
 const AdvisoryList = ({
@@ -44,22 +50,90 @@ const AdvisoryList = ({
   );
 };
 
-const DroppedDataPanel = ({ dataDrop }: DroppedDataPanelProps) => {
-  const { blocked, dropped } = dataDrop;
-
-  if (dropped === null && blocked === null) {
-    return null;
-  }
-
-  const fileName = dropped?.fileName ?? blocked?.fileName ?? "";
-  const dataset: AdaptedDataset | null = dropped?.dataset ?? null;
-  const advisories: readonly Advisory[] =
-    dropped?.dataset.advisories ?? blocked?.advisories ?? [];
+const FileDetails = ({ file, onMappingChange }: FileDetailsProps) => {
+  const { dataset } = file;
 
   return (
-    <aside className="rehoboam-scene__data-panel">
+    <>
+      <p className="rehoboam-scene__data-panel-notes">
+        {[dataset.format, ...dataset.notes].join(" · ")}
+      </p>
+      <dl className="rehoboam-scene__data-panel-fields">
+        {FIELD_LABELS.map(([field, label]) => (
+          <div className="rehoboam-scene__data-panel-row" key={field}>
+            <dt>{label}</dt>
+            <dd>
+              <select
+                aria-label={label}
+                onChange={(changeEvent) => {
+                  onMappingChange({
+                    ...dataset.mapping,
+                    [field]:
+                      changeEvent.target.value === ""
+                        ? null
+                        : changeEvent.target.value,
+                  });
+                }}
+                value={dataset.mapping[field] ?? ""}
+              >
+                <option value="">—</option>
+                {dataset.columns.map((column) => (
+                  <option key={column} value={column}>
+                    {column}
+                  </option>
+                ))}
+              </select>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <AdvisoryList advisories={dataset.advisories} />
+    </>
+  );
+};
+
+const DroppedDataPanel = ({ dataDrop }: DroppedDataPanelProps) => {
+  const { blocked, error, files } = dataDrop;
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  // A new drop may hold fewer files than the last one.
+  const fileIndex = selectedIndex < files.length ? selectedIndex : 0;
+  const file = files.at(fileIndex);
+
+  const errorMessage =
+    error === null ? null : (
+      <p className="rehoboam-scene__data-error" role="alert">
+        {error}
+      </p>
+    );
+
+  if (file === undefined && blocked.length === 0) {
+    return errorMessage;
+  }
+
+  return (
+    <aside aria-label="Loaded data" className="rehoboam-scene__data-panel">
       <header className="rehoboam-scene__data-panel-header">
-        <span className="rehoboam-scene__data-panel-title">{fileName}</span>
+        {files.length > 1 ? (
+          <select
+            aria-label="File"
+            className="rehoboam-scene__data-panel-title"
+            onChange={(changeEvent) => {
+              setSelectedIndex(Number(changeEvent.target.value));
+            }}
+            value={fileIndex}
+          >
+            {files.map(({ fileName }, index) => (
+              // Two dropped files may share a name, so position is the key.
+              <option key={index} value={index}>
+                {fileName}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="rehoboam-scene__data-panel-title">
+            {file?.fileName ?? "Not loaded"}
+          </span>
+        )}
         <button
           className="rehoboam-scene__data-panel-clear"
           onClick={dataDrop.clear}
@@ -68,42 +142,21 @@ const DroppedDataPanel = ({ dataDrop }: DroppedDataPanelProps) => {
           clear
         </button>
       </header>
-      {dataset === null ? null : (
-        <>
-          <p className="rehoboam-scene__data-panel-notes">
-            {[dataset.format, ...dataset.notes].join(" · ")}
-          </p>
-          <dl className="rehoboam-scene__data-panel-fields">
-            {FIELD_LABELS.map(([field, label]) => (
-              <div className="rehoboam-scene__data-panel-row" key={field}>
-                <dt>{label}</dt>
-                <dd>
-                  <select
-                    onChange={(changeEvent) => {
-                      dataDrop.setMapping({
-                        ...dataset.mapping,
-                        [field]:
-                          changeEvent.target.value === ""
-                            ? null
-                            : changeEvent.target.value,
-                      });
-                    }}
-                    value={dataset.mapping[field] ?? ""}
-                  >
-                    <option value="">—</option>
-                    {dataset.columns.map((column) => (
-                      <option key={column} value={column}>
-                        {column}
-                      </option>
-                    ))}
-                  </select>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </>
+      {errorMessage}
+      {file === undefined ? null : (
+        <FileDetails
+          file={file}
+          onMappingChange={(mapping) => {
+            dataDrop.setMapping(fileIndex, mapping);
+          }}
+        />
       )}
-      <AdvisoryList advisories={advisories} />
+      {blocked.map(({ fileName, advisories }, index) => (
+        <section key={index}>
+          <p className="rehoboam-scene__data-panel-notes">{fileName}</p>
+          <AdvisoryList advisories={advisories} />
+        </section>
+      ))}
     </aside>
   );
 };

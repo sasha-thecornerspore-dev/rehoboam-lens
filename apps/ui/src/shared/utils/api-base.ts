@@ -7,7 +7,7 @@
  * from a single zone with an /api/* route.
  *
  * This fork serves them from two hosts -- the UI on Pages, the worker on
- * workers.dev -- and relative paths there resolve against the Pages origin,
+ * api.thecornerspore.dev -- and relative paths there resolve against the Pages origin,
  * which answers every unmatched path with the SPA fallback. The result was a
  * live site whose API calls returned 200 text/html and failed to parse, with
  * nothing in CI able to notice: the e2e suite stubs these routes, so it never
