@@ -1,3 +1,5 @@
+import { DecompressionStream } from "node:stream/web";
+
 import {
   adaptDropped,
   remapDataset,
@@ -5,6 +7,9 @@ import {
 import { readDroppedFiles } from "~/features/rehoboam/data/adapt/read-dropped-file";
 
 import { buildWorkbook, buildZip } from "./zip-fixture";
+
+// Browsers have this; jsdom does not, and vmThreads hides Node's own.
+vi.stubGlobal("DecompressionStream", DecompressionStream);
 
 const CSV = "when,title\n2026-12-01,Alpha outage\n2026-12-02,Beta outage\n";
 
