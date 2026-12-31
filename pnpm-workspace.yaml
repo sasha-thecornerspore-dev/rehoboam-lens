@@ -79,7 +79,7 @@ overrides:
   "undici@<7.30.1": 7.30.1
   "undici@>=8.0.0 <8.13.1": 8.13.1
   # ws, via wrangler's inspector proxy.
-  "ws@<8.23.0": 8.23.0
+  "ws@<8.23.2": 8.23.2
   # terser, via vite's optional minifier.
   "terser@<5.51.4": 5.51.4
   # GHSA-mrhx-c7xc-m3w5, zod memory exhaustion on oversized collections. The
