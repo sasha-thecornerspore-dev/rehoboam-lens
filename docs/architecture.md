@@ -15,8 +15,12 @@ updated on September 24, 2026.
   sweep.
 - `apps/ui/src/features/rehoboam/render/canvas2d/passes/event-contour-pass.ts`
   exists but is not wired into `Renderer2D`.
-- Scene boot loads directly from API endpoint `/api/events` with no client-side
-  event persistence.
+- The scene loads directly from API endpoint `/api/events` with no client-side
+  event persistence (`scene/use-live-events.ts`). It reloads every ten minutes
+  while the tab is visible, and an unchanged snapshot keeps its identity so the
+  ring is not laid out again.
+- `data/event-filter.ts` narrows the live or dropped events before layout, so
+  the ring, callout, console and CSV export all see the same set.
 - Automated tests are present under `apps/ui/src/tests/rehoboam/**` for data, layout,
   engine, renderer, overlay, and quality behavior.
 

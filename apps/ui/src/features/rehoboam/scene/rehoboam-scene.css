@@ -538,6 +538,8 @@
 }
 
 .rehoboam-scene__data-panel-title {
+  flex: 1;
+  min-width: 0;
   font: inherit;
   font-weight: 600;
   overflow: hidden;
@@ -678,23 +680,6 @@
   opacity: 1;
 }
 
-.rehoboam-scene__source-link {
-  background: rgba(238, 238, 236, 0.92);
-  border: 1px solid rgba(0, 0, 0, 0.35);
-  bottom: 18px;
-  color: inherit;
-  font-size: 12px;
-  left: 50%;
-  max-width: calc(100% - 36px);
-  overflow: hidden;
-  padding: 6px 12px;
-  position: absolute;
-  text-overflow: ellipsis;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  z-index: 6;
-}
-
 /* Inside the panel the message joins the flow instead of covering it. */
 .rehoboam-scene__data-panel .rehoboam-scene__data-error {
   margin: 6px 0 0;
@@ -712,10 +697,5 @@
 
   .rehoboam-scene__data-panel {
     max-height: 40%;
-  }
-
-  /* Sits just above the panel, which takes the bottom of a small screen. */
-  .rehoboam-scene__source-link {
-    bottom: calc(40% + 50px);
   }
 }

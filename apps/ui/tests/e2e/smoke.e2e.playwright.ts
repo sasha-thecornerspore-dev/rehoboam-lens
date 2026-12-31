@@ -189,3 +189,56 @@ test.describe("loading files", () => {
     await expect(link).toBeVisible();
   });
 });
+
+test.describe("exploring events", () => {
+  test("search narrows the ring, and a result opens its details", async ({
+    page,
+  }) => {
+    await interceptEventsApi(page);
+    await interceptFeedApi(page);
+    await page.goto("/?callout-debug=1");
+    await page.getByRole("button", { name: "Explore" }).click();
+
+    const panel = page.getByLabel("Explore events");
+
+    await expect(panel).toContainText("3 of 3 events");
+    await panel.getByLabel("Search events").fill("jakarta");
+    await expect(panel).toContainText("1 of 3 events");
+    await panel.getByRole("button", { name: /Coastal Barrier/ }).click();
+
+    const details = page.getByLabel("Event details");
+
+    await expect(details).toContainText("Jakarta, Indonesia");
+
+    const download = page.waitForEvent("download");
+    await panel.getByRole("button", { name: "Save CSV" }).click();
+    expect((await download).suggestedFilename()).toBe("rehoboam-events.csv");
+
+    await details.getByRole("button", { name: "Close" }).click();
+    await expect(details).toHaveCount(0);
+    await panel.getByRole("button", { name: "Clear filters" }).click();
+    await expect(panel).toContainText("3 of 3 events");
+  });
+
+  test("a loaded file leaves the controls usable on a phone", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await interceptEventsApi(page);
+    await interceptFeedApi(page);
+    await page.goto("/?callout-debug=1");
+    await page.getByLabel("Data files").setInputFiles({
+      name: "one.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("when,title\n2026-12-01,Alpha\n"),
+    });
+
+    const panel = page.getByLabel("Loaded data");
+
+    await expect(panel).toContainText("one.csv");
+    await expect(panel.getByLabel("Severity")).toHaveCount(0);
+    await page.getByRole("button", { name: "Explore" }).click();
+    await page.getByRole("button", { name: /Alpha/ }).click();
+    await expect(page.getByLabel("Event details")).toContainText("Alpha");
+  });
+});

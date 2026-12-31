@@ -9,8 +9,10 @@ import {
 } from "react";
 
 import { ConsolePanel } from "~/features/console/console-panel";
-import { refreshEventsFromSourceWithStatus } from "~/features/rehoboam/data/bootstrap";
-import { createApiEventSource } from "~/features/rehoboam/data/source";
+import {
+  EMPTY_FILTER,
+  filterEvents,
+} from "~/features/rehoboam/data/event-filter";
 import { DEFAULT_DPR_CAP } from "~/features/rehoboam/engine/defaults";
 import { createInitialInteractionState } from "~/features/rehoboam/engine/input";
 import { createRehoboamEngine } from "~/features/rehoboam/engine/rehoboam-engine";
@@ -20,7 +22,6 @@ import type {
   RehoboamEngine,
   RehoboamRenderDiagnostics,
   RehoboamRenderSnapshot,
-  WorldEvent,
 } from "~/features/rehoboam/engine/types";
 import {
   computeAngles,
@@ -33,7 +34,6 @@ import type {
 } from "~/features/rehoboam/overlay/callout-geometry";
 import { CalloutOverlay } from "~/features/rehoboam/overlay/callout-overlay";
 import { IntroCalloutOverlay } from "~/features/rehoboam/overlay/intro-callout-overlay";
-import { apiUrl } from "~/shared/utils/api-base";
 
 import {
   describeActiveEvent,
@@ -51,24 +51,20 @@ import {
 } from "./device-capabilities";
 import { DroppedDataPanel } from "./dropped-data-panel";
 import { getChronologicalCycleIds } from "./event-cycle";
+import { EventDetails } from "./event-details";
+import { ExplorePanel } from "./explore-panel";
 import { FeedPicker } from "./feed-picker";
 import { readOverlayDebugState } from "./overlay-debug-state";
 import type { SceneQualityTier } from "./quality";
 import { resolveSceneQualityProfile } from "./quality";
-import { SourceLink } from "./source-link";
 import { useDataDrop } from "./use-data-drop";
+import { useLiveEvents } from "./use-live-events";
 import { usePointerInteraction } from "./use-pointer-interaction";
 import { useSeverityIntensityTransition } from "./use-severity-intensity-transition";
 
 import "./rehoboam-scene.css";
 
-// Preserve the latest snapshot across remounts so bootstrap fallback stays warm
-// without reintroducing client-side persistence.
-let cachedEvents: readonly WorldEvent[] = [];
-
 const HUD_PUBLISH_INTERVAL_MS = 240;
-
-type HudNetworkStatus = "idle" | "loading" | "success" | "fallback";
 
 type RehoboamSceneProps = Readonly<{
   forceHudEnabled?: boolean;
@@ -92,7 +88,8 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
     width: 0,
     height: 0,
   });
-  const [events, setEvents] = useState<readonly WorldEvent[]>([]);
+  const liveEvents = useLiveEvents();
+  const [filter, setFilter] = useState(EMPTY_FILTER);
   const [isIntroComplete, setIsIntroComplete] = useState(
     () => overlayDebugState.hasCalloutDebugQuery
   );
@@ -100,7 +97,6 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
   const [activeClusterTarget, setActiveClusterTarget] =
     useState<DivergenceCalloutTarget | null>(null);
   const [calloutCycleToken, setCalloutCycleToken] = useState(0);
-  const [networkStatus, setNetworkStatus] = useState<HudNetworkStatus>("idle");
   const [divergenceIntensity, setDivergenceIntensity] = useState(50);
   const [publishedHudDiagnostics, setPublishedHudDiagnostics] =
     useState<RehoboamRenderDiagnostics | null>(null);
@@ -112,10 +108,6 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
   const activeEventIdRef = useRef<string | null>(null);
   const latestRenderDiagnosticsRef = useRef<RehoboamRenderDiagnostics | null>(
     null
-  );
-  const eventSource = useMemo(
-    () => createApiEventSource(apiUrl("/api/events")),
-    []
   );
   const qualityProfile = useMemo(
     () =>
@@ -130,7 +122,11 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
   const dataDrop = useDataDrop(instrumentRef);
   // A dropped dataset takes over the instrument entirely; clearing it
   // falls straight back to the live feed.
-  const activeEvents = dataDrop.events ?? events;
+  const allEvents = dataDrop.events ?? liveEvents.events;
+  const activeEvents = useMemo(
+    () => filterEvents(allEvents, filter),
+    [allEvents, filter]
+  );
   const eventAngles = useMemo(
     () =>
       computeAngles(activeEvents, {
@@ -167,10 +163,19 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
     () => resolveActiveEventId(eventAngles, focusedEventId ?? autoEventId),
     [autoEventId, eventAngles, focusedEventId]
   );
-  const activeEventAngle = useMemo(
-    () => resolveActiveEventAngle(eventAngles, activeEventId),
-    [activeEventId, eventAngles]
+  const { selectedEventId } = pointerInteraction;
+  const pinnedEvent = useMemo(
+    () => activeEvents.find(({ id }) => id === selectedEventId) ?? null,
+    [activeEvents, selectedEventId]
   );
+  const activeEventAngle = useMemo(() => {
+    const eventAngle = resolveActiveEventAngle(eventAngles, activeEventId);
+
+    // A cluster stands for its worst event, which need not be the pinned one.
+    return eventAngle === null || pinnedEvent === null
+      ? eventAngle
+      : { ...eventAngle, event: pinnedEvent };
+  }, [activeEventId, eventAngles, pinnedEvent]);
   const engineInteraction = pointerInteraction.interaction;
   const activeCalloutTarget = useMemo<CalloutOverlayTarget | null>(() => {
     if (
@@ -243,33 +248,6 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
     !isHudEnabled &&
     !overlayDebugState.hasCalloutDebugQuery &&
     (overlayDebugState.isIntroDebugMode || !isIntroComplete);
-
-  useEffect(() => {
-    const abortController = new AbortController();
-    const shouldAbort = (): boolean => abortController.signal.aborted;
-
-    const bootEvents = async () => {
-      setNetworkStatus("loading");
-      const refreshedResult = await refreshEventsFromSourceWithStatus({
-        existingEvents: cachedEvents,
-        source: eventSource,
-      });
-
-      if (shouldAbort()) {
-        return;
-      }
-
-      cachedEvents = refreshedResult.events;
-      setNetworkStatus(refreshedResult.status);
-      setEvents(refreshedResult.events);
-    };
-
-    void bootEvents();
-
-    return () => {
-      abortController.abort();
-    };
-  }, [eventSource]);
 
   const targetSeverityIntensity =
     activeEventAngle !== null
@@ -423,7 +401,7 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
               divergenceIntensity={divergenceIntensity}
               eventCount={activeEvents.length}
               instrumentSize={instrumentSize}
-              networkStatus={networkStatus}
+              networkStatus={liveEvents.status}
               onDivergenceIntensityChange={setDivergenceIntensity}
               qualityTier={hudQualityTier}
               renderedSeverityIntensity={publishedSeverityIntensity}
@@ -433,11 +411,20 @@ const RehoboamScene = ({ forceHudEnabled = false }: RehoboamSceneProps) => {
         <p className="rehoboam-scene__debug-label">
           Events are AI-parsed and may contain inaccuracies
         </p>
-        <FeedPicker dataDrop={dataDrop} />
+        <FeedPicker dataDrop={dataDrop}>
+          <ExplorePanel
+            allEvents={allEvents}
+            canvasRef={canvasRef}
+            events={activeEvents}
+            filter={filter}
+            onFilterChange={setFilter}
+            onSelectEvent={pointerInteraction.selectEvent}
+          />
+        </FeedPicker>
         <DroppedDataPanel dataDrop={dataDrop} />
-        <SourceLink
-          event={activeEventAngle?.event}
-          isPinned={pointerInteraction.selectedEventId !== null}
+        <EventDetails
+          event={pinnedEvent}
+          onClose={pointerInteraction.clearSelection}
         />
         <ConsolePanel events={activeEvents} />
         <div

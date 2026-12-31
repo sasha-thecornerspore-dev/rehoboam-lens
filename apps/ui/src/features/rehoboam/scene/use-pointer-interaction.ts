@@ -42,6 +42,7 @@ type PointerInteraction = Readonly<{
   selectedEventId: string | null;
   isDragging: boolean;
   clearSelection: () => void;
+  selectEvent: (eventId: string) => void;
 }>;
 
 // Panels and buttons sit on top of the ring. A press on one belongs to it: read
@@ -128,6 +129,15 @@ const usePointerInteraction = ({
 
   const clearSelection = useCallback(() => {
     setInteraction((current) => clearInteractionSelection(current));
+  }, []);
+
+  const selectEvent = useCallback((eventId: string) => {
+    setInteraction((current) =>
+      updateInteractionForClick({
+        interaction: current,
+        markerEventId: eventId,
+      })
+    );
   }, []);
 
   useEffect(() => {
@@ -326,6 +336,7 @@ const usePointerInteraction = ({
     selectedEventId: interaction.selectedEventId,
     isDragging: interaction.isDragging,
     clearSelection,
+    selectEvent,
   };
 };
 

@@ -25,6 +25,11 @@ const FIELD_LABELS: readonly (readonly [keyof FieldMapping, string])[] = [
   ["linkField", "Link"],
 ];
 
+// Open, the panel covers the other controls on a small screen, so there it
+// starts as a title bar.
+const startsExpanded = (): boolean =>
+  !globalThis.matchMedia("(max-width: 700px)").matches;
+
 const AdvisoryList = ({
   advisories,
 }: Readonly<{ advisories: readonly Advisory[] }>) => {
@@ -95,6 +100,7 @@ const FileDetails = ({ file, onMappingChange }: FileDetailsProps) => {
 const DroppedDataPanel = ({ dataDrop }: DroppedDataPanelProps) => {
   const { blocked, error, files } = dataDrop;
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [isExpanded, setIsExpanded] = useState(startsExpanded);
   // A new drop may hold fewer files than the last one.
   const fileIndex = selectedIndex < files.length ? selectedIndex : 0;
   const file = files.at(fileIndex);
@@ -135,6 +141,16 @@ const DroppedDataPanel = ({ dataDrop }: DroppedDataPanelProps) => {
           </span>
         )}
         <button
+          aria-expanded={isExpanded}
+          className="rehoboam-scene__data-panel-clear"
+          onClick={() => {
+            setIsExpanded(!isExpanded);
+          }}
+          type="button"
+        >
+          {isExpanded ? "hide" : "details"}
+        </button>
+        <button
           className="rehoboam-scene__data-panel-clear"
           onClick={dataDrop.clear}
           type="button"
@@ -143,7 +159,7 @@ const DroppedDataPanel = ({ dataDrop }: DroppedDataPanelProps) => {
         </button>
       </header>
       {errorMessage}
-      {file === undefined ? null : (
+      {file === undefined || !isExpanded ? null : (
         <FileDetails
           file={file}
           onMappingChange={(mapping) => {
@@ -151,7 +167,12 @@ const DroppedDataPanel = ({ dataDrop }: DroppedDataPanelProps) => {
           }}
         />
       )}
-      {blocked.map(({ fileName, advisories }, index) => (
+      {isExpanded || blocked.length === 0 ? null : (
+        <p className="rehoboam-scene__data-panel-notes">
+          {blocked.length} not loaded
+        </p>
+      )}
+      {(isExpanded ? blocked : []).map(({ fileName, advisories }, index) => (
         <section key={index}>
           <p className="rehoboam-scene__data-panel-notes">{fileName}</p>
           <AdvisoryList advisories={advisories} />
